@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "cross-agent-debate",
+  "description": "Local AI agents that debate your plans and cross-review your code.",
+  "owner": {
+    "name": "cross-agent-debate contributors"
+  },
+  "plugins": [
+    {
+      "name": "cross-agent-debate",
+      "description": "Let Claude Code and Antigravity debate your plans and cross-review your code, read-only.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

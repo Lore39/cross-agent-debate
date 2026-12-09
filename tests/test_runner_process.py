@@ -1,0 +1,63 @@
+"""Real child processes (tiny local scripts, no AI CLI): env barrier, and tree kill on timeout and on cancel."""
+
+import asyncio
+import os
+import stat
+import sys
+import time
+
+import pytest
+
+from cross_debate.runners.base import BaseRunner, RunnerError
+
+
+def wrapper(folder, python_code):
+    """Like an npm .cmd wrapper: a shell script that starts a separate python child."""
+    child = folder / "child.py"
+    child.write_text(python_code)
+    if os.name == "nt":
+        path = folder / "cli.cmd"
+        path.write_text(f'@echo off\r\n"{sys.executable}" "{child}" %*\r\n')
+    else:
+        path = folder / "cli.sh"
+        path.write_text(f'#!/bin/sh\n"{sys.executable}" "{child}" "$@"\necho done\n')  # echo: sh must not exec the child
+        path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    return str(path)
+
+
+class ScriptRunner(BaseRunner):
+    name = "script"
+
+    def command(self, exe):
+        return [exe]
+
+
+def test_partner_gets_anti_loop_env_and_stdin(tmp_path):
+    exe = wrapper(tmp_path, "import os, sys\nprint('VERDICT:', os.environ['CROSS_DEBATE_ACTIVE'], sys.stdin.read())")
+    answer = asyncio.run(ScriptRunner().run(exe, "ciao è", str(tmp_path), 30))
+    assert answer == "VERDICT: 1 ciao è"
+
+
+def test_nonzero_exit_raises(tmp_path):
+    exe = wrapper(tmp_path, "import sys\nsys.stderr.write('auth failed')\nsys.exit(3)")
+    with pytest.raises(RunnerError, match="code 3.*auth failed"):
+        asyncio.run(ScriptRunner().run(exe, "x", str(tmp_path), 30))
+
+
+@pytest.mark.parametrize("stop", ["timeout", "cancel"])
+def test_whole_tree_is_killed(tmp_path, stop):
+    marker = tmp_path / "alive.txt"
+    exe = wrapper(tmp_path, f"import time\ntime.sleep(4)\nopen(r'{marker}', 'w').write('still running')")
+
+    async def go():
+        if stop == "timeout":
+            await ScriptRunner().run(exe, "x", str(tmp_path), 1)
+        else:  # the user presses Stop: the MCP call is cancelled from outside
+            await asyncio.wait_for(ScriptRunner().run(exe, "x", str(tmp_path), 60), 1)
+
+    start = time.monotonic()
+    with pytest.raises((RunnerError, asyncio.TimeoutError)):
+        asyncio.run(go())
+    assert time.monotonic() - start < 3.5  # returned before the grandchild would have finished
+    time.sleep(5)
+    assert not marker.exists(), "the grandchild survived the kill"

@@ -1,0 +1,111 @@
+﻿# cross-agent-debate
+
+**English** · [Italiano](docs/i18n/README.it.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [中文](docs/i18n/README.zh.md)
+
+Let the AI coding agents already installed on your machine **debate your plans and cross-review your code**. Work in the app you like (Claude Code Desktop or Antigravity); the other agent reviews the work read-only, argues back, and you get a short verdict card in chat.
+
+- **Native**: a plugin for each app, no terminal to open.
+- **No extra API keys**: it uses the subscriptions you are already logged in to.
+- **Model-agnostic**: no model name anywhere. The orchestrator uses the model and effort you picked in its UI; the partner uses its own default.
+- **Symmetric**: in Claude Code, Antigravity is the partner; in Antigravity, Claude Code is the partner. More agents (Codex, ...) plug into a runner registry.
+- **Any language**: commands are in English, the debate and the verdict come in your language.
+
+## How it works
+
+```
+ you ──► orchestrator app (Claude Code or Antigravity)
+            │  plugin skill + local MCP server "debate" (Python, stdio)
+            ▼
+         partner CLI, read-only (claude -p --permission-mode plan  |  agy --mode plan)
+```
+
+Two gates per task, so debates cost little:
+
+1. **Gate 1, plan**: the orchestrator writes a plan and calls `debate_plan`. The partner answers with `VERDICT` (APPROVE / CHALLENGE / BLOCK), `AGREEMENTS`, `OBJECTIONS` ranked high/medium/low (each with a concrete alternative and its pros/cons) and `USER_DECISION_NEEDED`. At most 2 rounds; an APPROVE without high objections ends it at round 1.
+2. **Free execution**: the orchestrator codes, with its own sub-agents if you allow it. No debate calls per file.
+3. **Gate 2, code**: one `debate_code` call on the whole `git diff` (lockfiles, binaries, build output and secret files removed).
+4. **Verdict card** in chat: who debated, rounds, clash points with pros/cons, agreed solution, or both positions if it ends in a stalemate.
+
+Each debate has a `debate_id`, so round 2 knows exactly what round 1 said.
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/) (runs the Python MCP server; Python 3.10+ is fetched by uv if needed).
+- At least **two** of these CLIs installed and logged in:
+  - Claude Code: `claude` ([install](https://docs.claude.com/en/docs/claude-code/setup))
+  - Antigravity CLI: `agy` (comes with Antigravity)
+- `git` for code reviews.
+
+## Install
+
+**Claude Code** (Desktop Code tab or CLI):
+
+```
+/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin install cross-agent-debate@cross-agent-debate
+```
+
+**Antigravity** (App, IDE and CLI share the plugin):
+
+```
+git clone https://github.com/<your-github-user>/cross-agent-debate
+agy plugin install ./cross-agent-debate
+```
+
+Install it in both apps if you want to debate from either side. Then restart the app and run `/debate setup`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/debate setup` | Guided setup: finds your app and the installed partners, lets you pick partner, trigger (`on_plan`, `on_code`, `both`) and sub-agent use, saves them. |
+| `/debate on` / `/debate off` | Automatic two-gate debates on or off. |
+| `/debate status` | Orchestrator, partner, trigger, sub-agents, installed partners. |
+| `/debate partner [name]` | Switch partner (e.g. `claude`, `antigravity`). Without a name: list and choose. |
+| `/debate subagents on\|off` | Allow or forbid delegating execution to the orchestrator's sub-agents. |
+| `/debate-plan` | Debate a plan or architecture now, even with automatic mode off. |
+| `/debate-review` | Cross-review the current `git diff` now. |
+
+In Claude Code, plugin skills can also appear as `/cross-agent-debate:debate`, `/cross-agent-debate:debate-plan`, `/cross-agent-debate:debate-review`.
+
+Settings are saved in `~/.cross-debate/config.json` (set `CROSS_DEBATE_HOME` to move it). Defaults: `trigger=both`, `max_rounds=2`, `timeout_seconds=300`, sub-agents allowed.
+
+**Partner model**: the partner uses the default model of its CLI. For `agy`, set it once with `/model` or `/config` inside `agy`; for Claude Code, with `/model`.
+
+## MCP tools
+
+| Tool | Parameters | Purpose |
+| --- | --- | --- |
+| `discover_partners` | – | Calling app and installed partners. |
+| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Session settings, optionally saved as defaults. |
+| `debate_plan` | `proposal, project_dir, files, context, debate_id` | Plan debate, one round per call. |
+| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Code review of the filtered diff. |
+
+## Safety
+
+- **Read-only partner**: `claude -p --permission-mode plan` (with Bash/Edit/Write disabled) and `agy --mode plan`, plus a prompt that forbids shell commands and file changes. Only files inside the project folder can be passed.
+- **No loops**: the partner runs with `CROSS_DEBATE_ACTIVE=1`, and the server refuses any debate call when that variable is set.
+- **No secrets in diffs**: `.env*`, `*.pem`, `*.key`, SSH keys and similar files are dropped from the diff before it is sent to the partner.
+- **Timeout**: the partner is stopped after `timeout_seconds` (default 300).
+- **Discovery** checks only `PATH` and each CLI's standard install folders, never your personal folders.
+
+## Platform notes
+
+- Windows, macOS and Linux. Prompts always go through stdin, never the command line, so length and quoting limits of PowerShell/cmd do not apply. Both `.exe` and npm `.cmd`/`.bat` wrappers are found.
+- `agy -p` cannot read stdin, so the runner uses `agy --input-format stream-json --output-format stream-json`. Do not add `--disable-slash-commands`: it silently turns plan mode off.
+
+## Add an agent
+
+Create `src/cross_debate/runners/<agent>_runner.py` with a `BaseRunner` subclass (`name`, `binaries`, `known_dirs`, `client_markers`, `env_markers`, `command()`, and `encode()`/`parse()` if the CLI does not use plain text), then add it to `RUNNERS` in `runners/__init__.py`. Nothing else changes.
+
+## Development
+
+```
+uv run pytest
+```
+
+Tests use mocked partners: no CLI is started and no credits are spent.
+
+## License
+
+MIT

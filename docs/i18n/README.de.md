@@ -1,0 +1,111 @@
+# cross-agent-debate
+
+[English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [中文](README.zh.md)
+
+Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **über deine Pläne debattieren und deinen Code gegenseitig prüfen**. Du arbeitest in der App deiner Wahl (Claude Code Desktop oder Antigravity); der andere Agent prüft die Arbeit nur lesend, widerspricht, und du bekommst im Chat eine kompakte Urteilskarte.
+
+- **Nativ**: ein Plugin pro App, kein Terminal nötig.
+- **Keine zusätzlichen API-Schlüssel**: nutzt die Abos, bei denen du schon angemeldet bist.
+- **Modellunabhängig**: kein Modellname im Code. Der Orchestrator nutzt Modell und Effort aus seiner Oberfläche; der Partner nutzt seine eigene Voreinstellung.
+- **Symmetrisch**: in Claude Code ist Antigravity der Partner; in Antigravity ist es Claude Code. Weitere Agenten (Codex, ...) kommen in die Runner-Registry.
+- **Jede Sprache**: Befehle sind englisch, Debatte und Urteil kommen in deiner Sprache.
+
+## So funktioniert es
+
+```
+ du ──► Orchestrator-App (Claude Code oder Antigravity)
+          │  Plugin-Skill + lokaler MCP-Server "debate" (Python, stdio)
+          ▼
+       Partner-CLI, nur lesend (claude -p --permission-mode plan  |  agy --mode plan)
+```
+
+Zwei Tore pro Aufgabe, damit Debatten wenig kosten:
+
+1. **Tor 1, Plan**: Der Orchestrator schreibt einen Plan und ruft `debate_plan` auf. Der Partner antwortet mit `VERDICT` (APPROVE / CHALLENGE / BLOCK), `AGREEMENTS`, `OBJECTIONS` nach high/medium/low geordnet (jeweils mit konkreter Alternative und Vor-/Nachteilen) und `USER_DECISION_NEEDED`. Höchstens 2 Runden; ein APPROVE ohne high-Einwand endet in Runde 1.
+2. **Freie Umsetzung**: Der Orchestrator programmiert, mit eigenen Sub-Agenten, wenn du es erlaubst. Keine Debatte pro Datei.
+3. **Tor 2, Code**: ein einziger `debate_code`-Aufruf auf den ganzen `git diff` (ohne Lockfiles, Binärdateien, Build-Ausgaben und geheime Dateien).
+4. **Urteilskarte** im Chat: wer debattiert hat, Runden, Streitpunkte mit Vor-/Nachteilen, vereinbarte Lösung oder beide Positionen bei einem Patt.
+
+Jede Debatte hat eine `debate_id`, so weiß Runde 2 genau, was in Runde 1 gesagt wurde.
+
+## Voraussetzungen
+
+- [uv](https://docs.astral.sh/uv/) (startet den Python-MCP-Server; uv lädt bei Bedarf Python 3.10+).
+- Mindestens **zwei** dieser CLIs, installiert und angemeldet:
+  - Claude Code: `claude` ([Installation](https://docs.claude.com/en/docs/claude-code/setup))
+  - Antigravity CLI: `agy` (kommt mit Antigravity)
+- `git` für Code-Reviews.
+
+## Installation
+
+**Claude Code** (Code-Tab in Desktop oder CLI):
+
+```
+/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin install cross-agent-debate@cross-agent-debate
+```
+
+**Antigravity** (App, IDE und CLI teilen sich das Plugin):
+
+```
+git clone https://github.com/<your-github-user>/cross-agent-debate
+agy plugin install ./cross-agent-debate
+```
+
+Installiere es in beiden Apps, um von beiden Seiten zu debattieren. Danach die App neu starten und `/debate setup` ausführen.
+
+## Befehle
+
+| Befehl | Wirkung |
+| --- | --- |
+| `/debate setup` | Geführte Einrichtung: erkennt deine App und die installierten Partner, lässt dich Partner, Trigger (`on_plan`, `on_code`, `both`) und Sub-Agenten wählen und speichert das. |
+| `/debate on` / `/debate off` | Automatische Zwei-Tore-Debatten an oder aus. |
+| `/debate status` | Orchestrator, Partner, Trigger, Sub-Agenten, installierte Partner. |
+| `/debate partner [name]` | Partner wechseln (z. B. `claude`, `antigravity`). Ohne Namen: auflisten und wählen. |
+| `/debate subagents on\|off` | Delegieren der Umsetzung an die Sub-Agenten des Orchestrators erlauben oder verbieten. |
+| `/debate-plan` | Sofortige Debatte über einen Plan oder eine Architektur, auch bei ausgeschaltetem Automatikmodus. |
+| `/debate-review` | Sofortiges Cross-Review des aktuellen `git diff`. |
+
+In Claude Code können die Plugin-Skills auch als `/cross-agent-debate:debate`, `/cross-agent-debate:debate-plan`, `/cross-agent-debate:debate-review` erscheinen.
+
+Einstellungen liegen in `~/.cross-debate/config.json` (mit `CROSS_DEBATE_HOME` verschiebbar). Standard: `trigger=both`, `max_rounds=2`, `timeout_seconds=300`, Sub-Agenten erlaubt.
+
+**Modell des Partners**: Der Partner nutzt das Standardmodell seiner CLI. Für `agy` einmal mit `/model` oder `/config` in `agy` setzen; für Claude Code mit `/model`.
+
+## MCP-Tools
+
+| Tool | Parameter | Zweck |
+| --- | --- | --- |
+| `discover_partners` | – | Aufrufende App und installierte Partner. |
+| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Sitzungseinstellungen, optional als Standard gespeichert. |
+| `debate_plan` | `proposal, project_dir, files, context, debate_id` | Plan-Debatte, eine Runde pro Aufruf. |
+| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Code-Review des gefilterten Diffs. |
+
+## Sicherheit
+
+- **Partner nur lesend**: `claude -p --permission-mode plan` (Bash/Edit/Write deaktiviert) und `agy --mode plan`, dazu ein Prompt, der Shell-Befehle und Dateiänderungen verbietet. Nur Dateien im Projektordner können übergeben werden.
+- **Keine Schleifen**: Der Partner läuft mit `CROSS_DEBATE_ACTIVE=1`, und der Server lehnt jede Debatte ab, wenn diese Variable gesetzt ist.
+- **Keine Geheimnisse in Diffs**: `.env*`, `*.pem`, `*.key`, SSH-Schlüssel und ähnliche Dateien werden vor dem Senden an den Partner aus dem Diff entfernt.
+- **Timeout**: Der Partner wird nach `timeout_seconds` (Standard 300) gestoppt.
+- **Erkennung**: prüft nur den `PATH` und die Standard-Installationsordner jeder CLI, nie deine persönlichen Ordner.
+
+## Plattformhinweise
+
+- Windows, macOS und Linux. Prompts laufen immer über stdin, nie über die Kommandozeile, daher gelten die Längen- und Escaping-Grenzen von PowerShell/cmd nicht. Sowohl `.exe` als auch npm-Wrapper `.cmd`/`.bat` werden gefunden.
+- `agy -p` liest kein stdin, daher nutzt der Runner `agy --input-format stream-json --output-format stream-json`. Füge kein `--disable-slash-commands` hinzu: es schaltet den Plan-Modus stillschweigend aus.
+
+## Einen Agenten hinzufügen
+
+Lege `src/cross_debate/runners/<agent>_runner.py` mit einer `BaseRunner`-Unterklasse an (`name`, `binaries`, `known_dirs`, `client_markers`, `env_markers`, `command()` sowie `encode()`/`parse()`, falls die CLI keinen reinen Text nutzt) und trage sie in `RUNNERS` in `runners/__init__.py` ein. Sonst ändert sich nichts.
+
+## Entwicklung
+
+```
+uv run pytest
+```
+
+Die Tests nutzen simulierte Partner: Es wird keine CLI gestartet und kein Guthaben verbraucht.
+
+## Lizenz
+
+MIT

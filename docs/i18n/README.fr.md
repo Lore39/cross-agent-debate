@@ -1,0 +1,111 @@
+# cross-agent-debate
+
+[English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · **Français** · [Deutsch](README.de.md) · [中文](README.zh.md)
+
+Faites **débattre vos plans et relire votre code** par les agents IA déjà installés sur votre machine. Travaillez dans l'app de votre choix (Claude Code Desktop ou Antigravity) ; l'autre agent relit le travail en lecture seule, argumente, et vous recevez dans le chat une fiche de verdict compacte.
+
+- **Natif** : un plugin par app, aucun terminal à ouvrir.
+- **Aucune clé API en plus** : il utilise les abonnements auxquels vous êtes déjà connecté.
+- **Indépendant du modèle** : aucun nom de modèle dans le code. L'orchestrateur utilise le modèle et l'effort choisis dans son interface ; le partenaire utilise son propre réglage par défaut.
+- **Symétrique** : dans Claude Code, le partenaire est Antigravity ; dans Antigravity, c'est Claude Code. D'autres agents (Codex, ...) s'ajoutent au registre de runners.
+- **Toutes les langues** : les commandes sont en anglais, le débat et le verdict arrivent dans votre langue.
+
+## Fonctionnement
+
+```
+ vous ──► app orchestratrice (Claude Code ou Antigravity)
+            │  skill du plugin + serveur MCP local "debate" (Python, stdio)
+            ▼
+         CLI partenaire, lecture seule (claude -p --permission-mode plan  |  agy --mode plan)
+```
+
+Deux portes par tâche, pour que les débats coûtent peu :
+
+1. **Porte 1, plan** : l'orchestrateur rédige un plan et appelle `debate_plan`. Le partenaire répond avec `VERDICT` (APPROVE / CHALLENGE / BLOCK), `AGREEMENTS`, `OBJECTIONS` classées high/medium/low (chacune avec une alternative concrète et ses avantages/inconvénients) et `USER_DECISION_NEEDED`. 2 tours maximum ; un APPROVE sans objection high termine au tour 1.
+2. **Exécution libre** : l'orchestrateur code, avec ses propres sous-agents si vous l'autorisez. Aucun débat par fichier.
+3. **Porte 2, code** : un seul appel `debate_code` sur tout le `git diff` (sans lockfiles, binaires, sorties de build ni fichiers secrets).
+4. **Fiche de verdict** dans le chat : qui a débattu, tours, points de désaccord avec avantages/inconvénients, solution retenue, ou les deux positions en cas d'impasse.
+
+Chaque débat a un `debate_id`, donc le tour 2 sait exactement ce qui a été dit au tour 1.
+
+## Prérequis
+
+- [uv](https://docs.astral.sh/uv/) (lance le serveur MCP Python ; uv télécharge Python 3.10+ si besoin).
+- Au moins **deux** de ces CLI installées et connectées :
+  - Claude Code : `claude` ([installation](https://docs.claude.com/en/docs/claude-code/setup))
+  - Antigravity CLI : `agy` (fournie avec Antigravity)
+- `git` pour les revues de code.
+
+## Installation
+
+**Claude Code** (onglet Code de Desktop ou CLI) :
+
+```
+/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin install cross-agent-debate@cross-agent-debate
+```
+
+**Antigravity** (App, IDE et CLI partagent le plugin) :
+
+```
+git clone https://github.com/<your-github-user>/cross-agent-debate
+agy plugin install ./cross-agent-debate
+```
+
+Installez-le dans les deux apps pour débattre depuis l'une ou l'autre. Redémarrez ensuite l'app et lancez `/debate setup`.
+
+## Commandes
+
+| Commande | Effet |
+| --- | --- |
+| `/debate setup` | Configuration guidée : détecte votre app et les partenaires installés, vous fait choisir partenaire, déclencheur (`on_plan`, `on_code`, `both`) et usage des sous-agents, puis l'enregistre. |
+| `/debate on` / `/debate off` | Active ou désactive les débats automatiques à deux portes. |
+| `/debate status` | Orchestrateur, partenaire, déclencheur, sous-agents, partenaires installés. |
+| `/debate partner [nom]` | Change de partenaire (ex. `claude`, `antigravity`). Sans nom : liste et choix. |
+| `/debate subagents on\|off` | Autorise ou interdit la délégation de l'exécution aux sous-agents de l'orchestrateur. |
+| `/debate-plan` | Débat immédiat sur un plan ou une architecture, même mode automatique éteint. |
+| `/debate-review` | Revue croisée immédiate du `git diff` actuel. |
+
+Dans Claude Code, les skills du plugin peuvent aussi apparaître sous `/cross-agent-debate:debate`, `/cross-agent-debate:debate-plan`, `/cross-agent-debate:debate-review`.
+
+Les réglages sont enregistrés dans `~/.cross-debate/config.json` (définissez `CROSS_DEBATE_HOME` pour le déplacer). Par défaut : `trigger=both`, `max_rounds=2`, `timeout_seconds=300`, sous-agents autorisés.
+
+**Modèle du partenaire** : le partenaire utilise le modèle par défaut de sa CLI. Pour `agy`, réglez-le une fois avec `/model` ou `/config` dans `agy` ; pour Claude Code, avec `/model`.
+
+## Outils MCP
+
+| Outil | Paramètres | Rôle |
+| --- | --- | --- |
+| `discover_partners` | – | App appelante et partenaires installés. |
+| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Réglages de session, enregistrables par défaut. |
+| `debate_plan` | `proposal, project_dir, files, context, debate_id` | Débat sur le plan, un tour par appel. |
+| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Revue de code du diff filtré. |
+
+## Sécurité
+
+- **Partenaire en lecture seule** : `claude -p --permission-mode plan` (Bash/Edit/Write désactivés) et `agy --mode plan`, plus un prompt qui interdit les commandes shell et les modifications de fichiers. Seuls des fichiers du dossier du projet peuvent être transmis.
+- **Pas de boucle** : le partenaire tourne avec `CROSS_DEBATE_ACTIVE=1` et le serveur refuse tout débat quand cette variable est définie.
+- **Pas de secrets dans les diffs** : `.env*`, `*.pem`, `*.key`, clés SSH et fichiers similaires sont retirés du diff avant l'envoi au partenaire.
+- **Timeout** : le partenaire est arrêté après `timeout_seconds` (300 par défaut).
+- **Détection** : uniquement le `PATH` et les dossiers d'installation standard de chaque CLI, jamais vos dossiers personnels.
+
+## Notes de plateforme
+
+- Windows, macOS et Linux. Les prompts passent toujours par stdin, jamais par la ligne de commande : les limites de longueur et d'échappement de PowerShell/cmd ne s'appliquent pas. Les `.exe` comme les wrappers npm `.cmd`/`.bat` sont détectés.
+- `agy -p` ne lit pas stdin ; le runner utilise donc `agy --input-format stream-json --output-format stream-json`. N'ajoutez pas `--disable-slash-commands` : il désactive silencieusement le mode plan.
+
+## Ajouter un agent
+
+Créez `src/cross_debate/runners/<agent>_runner.py` avec une sous-classe de `BaseRunner` (`name`, `binaries`, `known_dirs`, `client_markers`, `env_markers`, `command()`, et `encode()`/`parse()` si la CLI n'utilise pas du texte brut), puis ajoutez-la à `RUNNERS` dans `runners/__init__.py`. Rien d'autre ne change.
+
+## Développement
+
+```
+uv run pytest
+```
+
+Les tests utilisent des partenaires simulés : aucune CLI n'est lancée, aucun crédit n'est dépensé.
+
+## Licence
+
+MIT

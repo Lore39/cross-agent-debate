@@ -1,0 +1,111 @@
+# cross-agent-debate
+
+[English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **中文**
+
+让你电脑上已经安装的 AI 编程代理**辩论你的方案并互相审查代码**。你在自己喜欢的应用(Claude Code Desktop 或 Antigravity)里工作;另一个代理以只读方式审查、提出反驳,最后你会在聊天中收到一张简洁的裁决卡。
+
+- **原生**:每个应用一个插件,无需打开终端。
+- **无需额外 API 密钥**:使用你已登录的订阅。
+- **与模型无关**:代码中没有任何模型名称。编排者使用你在其界面中选择的模型和推理强度;伙伴使用它自己的默认设置。
+- **对称**:在 Claude Code 中,伙伴是 Antigravity;在 Antigravity 中,伙伴是 Claude Code。更多代理(Codex 等)可接入 runner 注册表。
+- **任何语言**:命令为英文,辩论和裁决使用你的语言。
+
+## 工作原理
+
+```
+ 你 ──► 编排者应用 (Claude Code 或 Antigravity)
+          │  插件 skill + 本地 MCP 服务器 "debate" (Python, stdio)
+          ▼
+       伙伴 CLI,只读 (claude -p --permission-mode plan  |  agy --mode plan)
+```
+
+每个任务两道关卡,让辩论成本很低:
+
+1. **关卡 1,方案**:编排者写出方案并调用 `debate_plan`。伙伴返回 `VERDICT`(APPROVE / CHALLENGE / BLOCK)、`AGREEMENTS`、按 high/medium/low 排序的 `OBJECTIONS`(每条都有具体替代方案及其利弊)和 `USER_DECISION_NEEDED`。最多 2 轮;没有 high 级异议的 APPROVE 会在第 1 轮结束。
+2. **自由执行**:编排者编写代码,如你允许,可使用其自身的子代理。不会针对单个文件发起辩论。
+3. **关卡 2,代码**:对完整的 `git diff` 只调用一次 `debate_code`(已去除锁文件、二进制文件、构建产物和机密文件)。
+4. 聊天中的**裁决卡**:参与者、轮数、分歧点及利弊、达成的方案;若陷入僵局,则列出双方立场。
+
+每场辩论都有一个 `debate_id`,因此第 2 轮清楚知道第 1 轮讨论过什么。
+
+## 环境要求
+
+- [uv](https://docs.astral.sh/uv/)(运行 Python MCP 服务器;如有需要,uv 会下载 Python 3.10+)。
+- 以下 CLI 中至少**两个**已安装并登录:
+  - Claude Code:`claude`([安装](https://docs.claude.com/en/docs/claude-code/setup))
+  - Antigravity CLI:`agy`(随 Antigravity 提供)
+- 代码审查需要 `git`。
+
+## 安装
+
+**Claude Code**(Desktop 的 Code 标签页或 CLI):
+
+```
+/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin install cross-agent-debate@cross-agent-debate
+```
+
+**Antigravity**(App、IDE 和 CLI 共用插件):
+
+```
+git clone https://github.com/<your-github-user>/cross-agent-debate
+agy plugin install ./cross-agent-debate
+```
+
+在两个应用中都安装,即可从任意一方发起辩论。然后重启应用并运行 `/debate setup`。
+
+## 命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `/debate setup` | 引导式设置:检测你的应用和已安装的伙伴,让你选择伙伴、触发方式(`on_plan`、`on_code`、`both`)和子代理使用,并保存。 |
+| `/debate on` / `/debate off` | 开启或关闭自动双关卡辩论。 |
+| `/debate status` | 编排者、伙伴、触发方式、子代理、已安装的伙伴。 |
+| `/debate partner [name]` | 切换伙伴(如 `claude`、`antigravity`)。不带名称:列出并选择。 |
+| `/debate subagents on\|off` | 允许或禁止将执行工作委派给编排者的子代理。 |
+| `/debate-plan` | 立即就方案或架构发起辩论,即使自动模式已关闭。 |
+| `/debate-review` | 立即交叉审查当前的 `git diff`。 |
+
+在 Claude Code 中,插件 skill 也可能显示为 `/cross-agent-debate:debate`、`/cross-agent-debate:debate-plan`、`/cross-agent-debate:debate-review`。
+
+设置保存在 `~/.cross-debate/config.json`(可用 `CROSS_DEBATE_HOME` 更改位置)。默认值:`trigger=both`、`max_rounds=2`、`timeout_seconds=300`、允许子代理。
+
+**伙伴的模型**:伙伴使用其 CLI 的默认模型。对 `agy`,在 `agy` 内用 `/model` 或 `/config` 设置一次;对 Claude Code,用 `/model`。
+
+## MCP 工具
+
+| 工具 | 参数 | 用途 |
+| --- | --- | --- |
+| `discover_partners` | – | 调用方应用和已安装的伙伴。 |
+| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | 会话设置,可选择保存为默认值。 |
+| `debate_plan` | `proposal, project_dir, files, context, debate_id` | 方案辩论,每次调用一轮。 |
+| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | 对过滤后的 diff 进行代码审查。 |
+
+## 安全
+
+- **伙伴只读**:`claude -p --permission-mode plan`(禁用 Bash/Edit/Write)和 `agy --mode plan`,再加上禁止执行 shell 命令和修改文件的提示词。只能传递项目文件夹内的文件。
+- **防止循环**:伙伴以 `CROSS_DEBATE_ACTIVE=1` 运行,设置了该变量时服务器会拒绝任何辩论调用。
+- **diff 中不含机密**:`.env*`、`*.pem`、`*.key`、SSH 密钥等文件会在发送给伙伴之前从 diff 中移除。
+- **超时**:伙伴在 `timeout_seconds`(默认 300)后被终止。
+- **检测范围**:只检查 `PATH` 和各 CLI 的标准安装目录,从不扫描你的个人文件夹。
+
+## 平台说明
+
+- 支持 Windows、macOS 和 Linux。提示词始终通过 stdin 传递,从不通过命令行,因此不受 PowerShell/cmd 的长度和转义限制。`.exe` 与 npm 的 `.cmd`/`.bat` 包装脚本都能被找到。
+- `agy -p` 无法读取 stdin,因此 runner 使用 `agy --input-format stream-json --output-format stream-json`。不要添加 `--disable-slash-commands`:它会悄悄关闭 plan 模式。
+
+## 添加代理
+
+创建 `src/cross_debate/runners/<agent>_runner.py`,在其中实现 `BaseRunner` 子类(`name`、`binaries`、`known_dirs`、`client_markers`、`env_markers`、`command()`,如果 CLI 不使用纯文本,还需 `encode()`/`parse()`),然后将其加入 `runners/__init__.py` 中的 `RUNNERS`。其他部分无需改动。
+
+## 开发
+
+```
+uv run pytest
+```
+
+测试使用模拟伙伴:不会启动任何 CLI,也不会消耗额度。
+
+## 许可证
+
+MIT
