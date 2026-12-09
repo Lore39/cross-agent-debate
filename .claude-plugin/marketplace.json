@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "cross-agent-debate",
-      "description": "Let Claude Code and Antigravity debate your plans and cross-review your code, read-only.",
+      "description": "Let Claude Code and Antigravity debate your plans and cross-review your code, in a disposable copy of the project.",
       "source": "./",
       "category": "development"
     }

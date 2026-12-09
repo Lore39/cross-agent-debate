@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -175,3 +176,19 @@ def test_antigravity_parses_stream_json():
     with pytest.raises(RunnerError, match="boom"):
         AntigravityRunner().parse(json.dumps({"event": "result", "result": {"status": "ERROR", "error": "boom"}}))
     assert json.loads(AntigravityRunner().encode("ciao è"))["message"]["content"] == "ciao è"
+
+
+def test_partner_edits_come_back_as_patch_and_never_touch_the_project(tmp_path, partner, monkeypatch):
+    (tmp_path / "app.py").write_text("x = 1\n", "utf-8")
+
+    class EditingRunner(FakeRunner):
+        async def run(self, exe, prompt, cwd, timeout):
+            (Path(cwd) / "app.py").write_text("x = 2\n", "utf-8")  # partner tries a fix in its copy
+            return "VERDICT: CHALLENGE\nOBJECTIONS:\n- [medium] x must be 2"
+
+    partner([])
+    monkeypatch.setattr(server, "RUNNERS", {"antigravity": EditingRunner("antigravity", [])})
+    out = plan(tmp_path)
+    assert "+x = 2" in out["partner_patch"]
+    assert (tmp_path / "app.py").read_text("utf-8") == "x = 1\n"
+    assert "Patch proposed by antigravity" in (tmp_path / state.LOG_FILE).read_text("utf-8")

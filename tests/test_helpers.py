@@ -78,7 +78,7 @@ def test_filter_diff_total_budget():
 def test_prompt_and_verdict():
     p = build_prompt("plan", "MATERIAL", partner="antigravity", orchestrator="claude", round_no=1, max_rounds=2,
                      files=["src/a.py"], context="user wants X")
-    assert "READ-ONLY" in p and "MATERIAL" in p and "- src/a.py" in p and "user wants X" in p
+    assert "DISPOSABLE COPY" in p and "MATERIAL" in p and "- src/a.py" in p and "user wants X" in p
     assert parse_verdict("**VERDICT:** challenge") == "CHALLENGE"
     assert parse_verdict("no verdict here") == "UNKNOWN"
     assert has_high_objection("- [HIGH] x") and not has_high_objection("- [medium] x")

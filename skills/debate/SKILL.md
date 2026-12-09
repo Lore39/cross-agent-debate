@@ -6,7 +6,7 @@ argument-hint: setup | on | off | status | partner [name] | subagents on|off
 
 # Cross-Agent Debate
 
-Another local AI agent (the **partner**) reviews your plan and your code, read-only, through the `debate` MCP server. You are the **orchestrator**: the app the user is typing in. You keep the final word on technical points; the user decides product forks.
+Another local AI agent (the **partner**) reviews your plan and your code through the `debate` MCP server. It works with all its tools (shell, tests, browser, edits) in a disposable copy of the project, so it can check its claims; your files are never touched. You are the **orchestrator**: the app the user is typing in. You keep the final word on technical points; the user decides product forks.
 
 - Commands are in English. Always talk to the user, and write proposals, in the user's own language.
 - Always pass `project_dir` = the absolute path of the current workspace to `debate_plan` and `debate_code`.
@@ -40,7 +40,8 @@ The server instructions tell you whether automatic mode is on at session start; 
 
 ## Debate protocol
 
-- Each call returns `verdict` (APPROVE / CHALLENGE / BLOCK), `response`, `done` and `debate_id`.
+- Each call returns `verdict` (APPROVE / CHALLENGE / BLOCK), `response`, `done`, `debate_id` and `partner_patch`.
+- `partner_patch` holds the edits the partner tried in its copy (empty if none). It is a proposal, not applied: read it, take only what is right into your own change, and say so in the verdict card. Never apply it blindly.
 - `status: choose_partner`: ask the user which partner, call `configure_debate(partner=...)`, call again.
 - `done: false`: weigh each objection honestly. Accept the valid ones, rebut the wrong ones with reasons. Never concede only to end the debate; never dismiss an objection without an argument. Send your revised proposal with the same `debate_id` for the next round.
 - `done: true`: stop. Never go beyond `max_rounds` (default 2).
@@ -54,5 +55,6 @@ After each debate, show the user this compact card, in their language:
 > **Debate: <orchestrator> vs <partner>** - rounds <n>/<max> - final verdict <VERDICT>
 > - **Clash points**: one line each - partner's position vs yours, with pros/cons
 > - **Agreed solution**: what will be done
+> - **Partner patch** (only if `partner_patch` is not empty): what it changes, and what you took from it or why not
 > - **Stalemate** (only if no agreement after the last round): both positions, one line each - ask the user to decide
 > - **Your decision needed** (only if the partner raised USER_DECISION_NEEDED): the question

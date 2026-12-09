@@ -14,8 +14,8 @@ class AntigravityRunner(BaseRunner):
 
     def command(self, exe: str) -> list[str]:
         # `agy -p` takes the prompt only as an argument; stream-json is its only stdin input.
-        # Never add --disable-slash-commands: it silently turns plan mode off.
-        return [exe, "--mode", "plan", "--input-format", "stream-json", "--output-format", "stream-json"]
+        # Full permissions: it runs in a disposable copy of the project (sandbox.partner_copy).
+        return [exe, "--dangerously-skip-permissions", "--input-format", "stream-json", "--output-format", "stream-json"]
 
     def encode(self, prompt: str) -> str:
         return json.dumps({"event": "user", "message": {"content": prompt}}) + "\n"

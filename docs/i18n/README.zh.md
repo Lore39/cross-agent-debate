@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **中文**
 
-让你电脑上已经安装的 AI 编程代理**辩论你的方案并互相审查代码**。你在自己喜欢的应用(Claude Code Desktop 或 Antigravity)里工作;另一个代理以只读方式审查、提出反驳,最后你会在聊天中收到一张简洁的裁决卡。
+让你电脑上已经安装的 AI 编程代理**辩论你的方案并互相审查代码**。你在自己喜欢的应用(Claude Code Desktop 或 Antigravity)里工作;另一个代理在项目的一次性副本中使用全部工具审查、提出反驳,最后你会在聊天中收到一张简洁的裁决卡。
 
 - **原生**:每个应用一个插件,无需打开终端。
 - **无需额外 API 密钥**:使用你已登录的订阅。
@@ -16,7 +16,7 @@
  你 ──► 编排者应用 (Claude Code 或 Antigravity)
           │  插件 skill + 本地 MCP 服务器 "debate" (Python, stdio)
           ▼
-       伙伴 CLI,只读 (claude -p --permission-mode plan  |  agy --mode plan)
+       partner CLI,完整工具,运行在项目的一次性 git worktree 中
 ```
 
 每个任务两道关卡,让辩论成本很低:
@@ -36,7 +36,7 @@
 - 以下 CLI 中至少**两个**已安装并登录:
   - Claude Code:`claude`([安装](https://docs.claude.com/en/docs/claude-code/setup))
   - Antigravity CLI:`agy`(随 Antigravity 提供)
-- 代码审查需要 `git`。
+- `git`(必需:partner 在项目的 git 副本中工作)。
 
 ## 安装
 
@@ -85,7 +85,7 @@ agy plugin install ./cross-agent-debate
 
 ## 安全
 
-- **伙伴只读**:`claude -p --permission-mode plan`(禁用 Bash/Edit/Write)和 `agy --mode plan`,再加上禁止执行 shell 命令和修改文件的提示词。只能传递项目文件夹内的文件。
+- **在一次性副本中工作的 partner**:partner 以完整权限运行(`claude -p --dangerously-skip-permissions`、`agy --dangerously-skip-permissions`),因此可以运行测试、浏览网页、尝试修复。它在一个临时 git worktree 中工作,该 worktree 由你工作目录的快照生成(包含未提交和未跟踪的文件,遵守 `.gitignore`),所以你的文件、索引和分支永远不会被改动;它的修改以 `partner_patch` 的形式返回。这不是安全沙箱:partner 仍然可以在该文件夹之外操作(其他文件、网络、`git push`),只有提示词禁止它这样做。审查不可信的 diff 时请注意这一点。
 - **防止循环**:伙伴以 `CROSS_DEBATE_ACTIVE=1` 运行,设置了该变量时服务器会拒绝任何辩论调用。
 - **diff 中不含机密**:`.env*`、`*.pem`、`*.key`、SSH 密钥等文件会在发送给伙伴之前从 diff 中移除。
 - **超时**:伙伴在 `timeout_seconds`(默认 300)后被终止。
@@ -94,7 +94,7 @@ agy plugin install ./cross-agent-debate
 ## 平台说明
 
 - 支持 Windows、macOS 和 Linux。提示词始终通过 stdin 传递,从不通过命令行,因此不受 PowerShell/cmd 的长度和转义限制。`.exe` 与 npm 的 `.cmd`/`.bat` 包装脚本都能被找到。
-- `agy -p` 无法读取 stdin,因此 runner 使用 `agy --input-format stream-json --output-format stream-json`。不要添加 `--disable-slash-commands`:它会悄悄关闭 plan 模式。
+- `agy -p` 无法读取 stdin,因此 runner 使用 `agy --input-format stream-json --output-format stream-json`。
 
 ## 添加代理
 

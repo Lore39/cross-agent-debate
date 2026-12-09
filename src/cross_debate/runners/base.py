@@ -1,4 +1,4 @@
-"""Common runner: start the partner CLI read-only, send the prompt on stdin, return its answer."""
+"""Common runner: start the partner CLI in the given folder, send the prompt on stdin, return its answer."""
 
 from __future__ import annotations
 

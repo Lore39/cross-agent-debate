@@ -2,7 +2,7 @@
   "name": "cross-agent-debate",
   "displayName": "Cross-Agent Debate",
   "version": "0.1.0",
-  "description": "Let your local AI agents (Antigravity, Claude Code, more to come) debate your plans and cross-review your code, read-only, with no extra API keys.",
+  "description": "Let your local AI agents (Antigravity, Claude Code, more to come) debate your plans and cross-review your code, with full tools in a disposable copy of the project, with no extra API keys.",
   "category": "Developer Tools",
   "keywords": ["debate", "code-review", "multi-agent", "claude-code", "mcp"],
   "suggestedPrompts": [

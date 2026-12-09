@@ -1,0 +1,84 @@
+import pytest
+
+from cross_debate import sandbox
+from cross_debate.sandbox import git, partner_copy
+
+
+def make_repo(path):
+    path.mkdir()
+    git(path, "init", "--quiet")
+    (path / "app.py").write_text("v1\n", "utf-8")
+    (path / ".gitignore").write_text(".env\n.cross-debate/\n", "utf-8")
+    git(path, "add", "-A")
+    git(path, "commit", "--quiet", "-m", "init")
+    return path
+
+
+def test_git_repo_partner_edits_stay_in_the_copy(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    (root / "app.py").write_text("v2 uncommitted\n", "utf-8")  # user's work in progress
+    (root / "new.py").write_text("untracked\n", "utf-8")
+    (root / ".env").write_text("SECRET=1\n", "utf-8")
+    (root / ".cross-debate").mkdir()
+    (root / ".cross-debate" / "debates.md").write_text("## past debate\n", "utf-8")
+    status_before = git(root, "status", "--porcelain")
+
+    with partner_copy(root) as (cwd, changes):
+        assert cwd != root
+        assert (cwd / "app.py").read_text("utf-8") == "v2 uncommitted\n"  # sees the work in progress
+        assert (cwd / "new.py").exists() and not (cwd / ".env").exists()  # untracked yes, ignored secrets no
+        assert (cwd / ".cross-debate" / "debates.md").exists()  # shared memory travels along
+        (cwd / "app.py").write_text("v3 partner fix\n", "utf-8")
+        (cwd / "NOTES.txt").write_text("hello\n", "utf-8")
+        patch = changes()
+
+    assert "+v3 partner fix" in patch and "NOTES.txt" in patch and ".cross-debate" not in patch
+    assert (root / "app.py").read_text("utf-8") == "v2 uncommitted\n" and not (root / "NOTES.txt").exists()
+    assert git(root, "status", "--porcelain") == status_before  # index and files untouched
+    assert len(git(root, "worktree", "list").splitlines()) == 1  # copy cleaned up
+    assert not cwd.exists()
+
+
+def test_subfolder_of_repo(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    (root / "pkg").mkdir()
+    (root / "pkg" / "mod.py").write_text("x\n", "utf-8")
+    with partner_copy(root / "pkg") as (cwd, changes):
+        assert (cwd / "mod.py").exists()
+        (cwd / "mod.py").write_text("y\n", "utf-8")
+        assert "pkg/mod.py" in changes()
+
+
+def test_plain_folder_is_copied_without_secrets_and_heavy_dirs(tmp_path):
+    root = tmp_path / "plain"
+    (root / "node_modules" / "lib").mkdir(parents=True)
+    (root / "app.py").write_text("v1\n", "utf-8")
+    (root / ".env").write_text("SECRET=1\n", "utf-8")
+    with partner_copy(root) as (cwd, changes):
+        assert (cwd / "app.py").exists() and not (cwd / ".env").exists() and not (cwd / "node_modules").exists()
+        (cwd / "app.py").write_text("v2\n", "utf-8")
+        assert "+v2" in changes()
+    assert (root / "app.py").read_text("utf-8") == "v1\n" and not (root / ".git").exists()
+
+
+def test_dependency_folders_stay_out_of_snapshot_and_patch(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    (root / ".venv" / "lib").mkdir(parents=True)  # not in .gitignore on purpose
+    (root / ".venv" / "lib" / "big.py").write_text("x\n", "utf-8")
+    with partner_copy(root) as (cwd, changes):
+        assert not (cwd / ".venv").exists()
+        (cwd / "node_modules" / "pkg").mkdir(parents=True)  # partner installs dependencies to run tests
+        (cwd / "node_modules" / "pkg" / "index.js").write_text("y\n", "utf-8")
+        (cwd / "app.py").write_text("v2\n", "utf-8")
+        patch = changes()
+    assert "+v2" in patch and "node_modules" not in patch
+
+
+def test_missing_git_gives_a_clear_error(tmp_path, monkeypatch):
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(sandbox.subprocess, "run", no_git)
+    with pytest.raises(RuntimeError, match="git is required"):
+        with partner_copy(tmp_path):
+            pass

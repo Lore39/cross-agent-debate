@@ -1,7 +1,7 @@
 {
   "name": "cross-agent-debate",
   "version": "0.1.0",
-  "description": "Let your local AI agents (Claude Code, Antigravity, more to come) debate your plans and cross-review your code, read-only, with no extra API keys.",
+  "description": "Let your local AI agents (Claude Code, Antigravity, more to come) debate your plans and cross-review your code, with full tools in a disposable copy of the project, with no extra API keys.",
   "author": {
     "name": "cross-agent-debate contributors"
   },

@@ -2,7 +2,7 @@
 
 **English** · [Italiano](docs/i18n/README.it.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [中文](docs/i18n/README.zh.md)
 
-Let the AI coding agents already installed on your machine **debate your plans and cross-review your code**. Work in the app you like (Claude Code Desktop or Antigravity); the other agent reviews the work read-only, argues back, and you get a short verdict card in chat.
+Let the AI coding agents already installed on your machine **debate your plans and cross-review your code**. Work in the app you like (Claude Code Desktop or Antigravity); the other agent reviews the work with all its tools in a disposable copy of your project, argues back, and you get a short verdict card in chat.
 
 - **Native**: a plugin for each app, no terminal to open.
 - **No extra API keys**: it uses the subscriptions you are already logged in to.
@@ -16,7 +16,7 @@ Let the AI coding agents already installed on your machine **debate your plans a
  you ──► orchestrator app (Claude Code or Antigravity)
             │  plugin skill + local MCP server "debate" (Python, stdio)
             ▼
-         partner CLI, read-only (claude -p --permission-mode plan  |  agy --mode plan)
+         partner CLI, full tools, in a disposable git worktree of the project
 ```
 
 Two gates per task, so debates cost little:
@@ -36,7 +36,7 @@ Each debate has a `debate_id`, so round 2 knows exactly what round 1 said.
 - At least **two** of these CLIs installed and logged in:
   - Claude Code: `claude` ([install](https://docs.claude.com/en/docs/claude-code/setup))
   - Antigravity CLI: `agy` (comes with Antigravity)
-- `git` for code reviews.
+- `git` (required: the partner works in a git copy of the project).
 
 ## Install
 
@@ -85,7 +85,7 @@ Settings are saved in `~/.cross-debate/config.json` (set `CROSS_DEBATE_HOME` to 
 
 ## Safety
 
-- **Read-only partner**: `claude -p --permission-mode plan` (with Bash/Edit/Write disabled) and `agy --mode plan`, plus a prompt that forbids shell commands and file changes. Only files inside the project folder can be passed.
+- **Partner in a disposable copy**: the partner runs with full permissions (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`) so it can run tests, browse and try fixes. It works in a temporary git worktree made from a snapshot of your working tree (uncommitted and untracked files included, `.gitignore` honoured), so your files, index and branches are never touched; its edits come back as `partner_patch`. Not a security sandbox: the partner can still act outside that folder (other files, network, `git push`), and the prompt only forbids it. Review untrusted diffs with that in mind.
 - **No loops**: the partner runs with `CROSS_DEBATE_ACTIVE=1`, and the server refuses any debate call when that variable is set.
 - **No secrets in diffs**: `.env*`, `*.pem`, `*.key`, SSH keys and similar files are dropped from the diff before it is sent to the partner.
 - **Timeout**: the partner is stopped after `timeout_seconds` (default 300).
@@ -94,7 +94,7 @@ Settings are saved in `~/.cross-debate/config.json` (set `CROSS_DEBATE_HOME` to 
 ## Platform notes
 
 - Windows, macOS and Linux. Prompts always go through stdin, never the command line, so length and quoting limits of PowerShell/cmd do not apply. Both `.exe` and npm `.cmd`/`.bat` wrappers are found.
-- `agy -p` cannot read stdin, so the runner uses `agy --input-format stream-json --output-format stream-json`. Do not add `--disable-slash-commands`: it silently turns plan mode off.
+- `agy -p` cannot read stdin, so the runner uses `agy --input-format stream-json --output-format stream-json`.
 
 ## Add an agent
 

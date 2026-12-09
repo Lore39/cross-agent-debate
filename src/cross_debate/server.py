@@ -8,7 +8,7 @@ from pathlib import Path
 
 from mcp.server.fastmcp import Context, FastMCP
 
-from . import discovery, state
+from . import discovery, sandbox, state
 from .diff_filter import SECRET, filter_diff
 from .prompts import build_prompt, clip, has_high_objection, parse_verdict
 from .runners import RUNNERS
@@ -18,7 +18,8 @@ def build_instructions(settings: dict | None = None) -> str:
     s = settings or state.settings()
     auto = f"ON (trigger: {s['trigger']})" if s["enabled"] else "OFF"
     return (
-        "Cross-agent debate: another local AI agent reviews your work read-only through debate_plan and debate_code. "
+        "Cross-agent debate: another local AI agent reviews your work through debate_plan and debate_code, "
+        "working with full tools in a disposable copy of the project (its edits come back as partner_patch, never applied). "
         "Load the `debate` skill for the full protocol and the /debate commands. "
         f"Saved automatic debate mode: {auto}. Sub-agent delegation: {'allowed' if s['allow_subagents'] else 'off'}. "
         "When automatic mode is on: call debate_plan once on your plan before writing code (trigger on_plan or both), "
@@ -148,7 +149,9 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
 
     prompt = build_prompt(kind, material, partner=partner, orchestrator=caller, round_no=round_no,
                           max_rounds=max_rounds, history=debate["rounds"], files=rel_files, context=context)
-    response = await RUNNERS[partner].run(partners[partner], prompt, str(root), s["timeout_seconds"])
+    with sandbox.partner_copy(root) as (copy_dir, changes):
+        response = await RUNNERS[partner].run(partners[partner], prompt, str(copy_dir), s["timeout_seconds"])
+        patch = filter_diff(changes())
     verdict = parse_verdict(response)
     debate["rounds"].append({"round": round_no, "material": material, "response": response, "verdict": verdict})
     done = (verdict == "APPROVE" and not has_high_objection(response)) or round_no >= max_rounds
@@ -156,13 +159,15 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
     entry = (f"\n## {datetime.now():%Y-%m-%d %H:%M} · {kind} debate `{debate_id}` · round {round_no}/{max_rounds}"
              f" · {who} vs {partner} · {verdict} ({'final' if done else 'open'})\n\n"
              f"### Proposal ({who})\n\n{clip(material)}\n\n### Reply ({partner})\n\n{response}\n")
+    if patch:
+        entry += f"\n### Patch proposed by {partner} (not applied)\n\n```diff\n{clip(patch)}\n```\n"
     try:
         log_file = str(state.append_log(root, entry))
     except OSError as exc:  # the review already happened: losing the log must not lose the answer
         log_file = f"not saved: {exc}"
     return {"status": "ok", "debate_id": debate_id, "orchestrator": caller or "unknown", "partner": partner,
             "round": round_no, "max_rounds": max_rounds, "verdict": verdict, "done": done, "response": response,
-            "log_file": log_file}
+            "partner_patch": patch, "log_file": log_file}
 
 
 @mcp.tool()
@@ -174,7 +179,7 @@ async def debate_plan(
     context: str = "",
     debate_id: str | None = None,
 ) -> dict:
-    """Send a plan or architecture to the partner agent for an adversarial, read-only review.
+    """Send a plan or architecture to the partner agent for an adversarial review.
 
     proposal: the plan (round 1) or your counter-proposal answering the objections (round 2+).
     project_dir: absolute path of the current workspace (required). files: project-relative paths the partner should read.
@@ -193,7 +198,7 @@ async def debate_code(
     files: list[str] | None = None,
     debate_id: str | None = None,
 ) -> dict:
-    """Send the finished task's git diff to the partner agent for a read-only cross review (bugs, edge cases, plan adherence).
+    """Send the finished task's git diff to the partner agent for a cross review (bugs, edge cases, plan adherence).
 
     Lockfiles, binaries, build output and secret files are dropped from the diff automatically. Call once per task, not per file.
     summary: what was built and the agreed plan. project_dir: absolute path of the current workspace (required).

@@ -12,4 +12,5 @@ class ClaudeRunner(BaseRunner):
 
     def command(self, exe: str) -> list[str]:
         # No --model / --effort: the partner keeps the default the user configured.
-        return [exe, "-p", "--permission-mode", "plan", "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit"]
+        # Full permissions: it runs in a disposable copy of the project (sandbox.partner_copy).
+        return [exe, "-p", "--dangerously-skip-permissions"]

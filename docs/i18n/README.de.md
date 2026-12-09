@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [中文](README.zh.md)
 
-Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **über deine Pläne debattieren und deinen Code gegenseitig prüfen**. Du arbeitest in der App deiner Wahl (Claude Code Desktop oder Antigravity); der andere Agent prüft die Arbeit nur lesend, widerspricht, und du bekommst im Chat eine kompakte Urteilskarte.
+Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **über deine Pläne debattieren und deinen Code gegenseitig prüfen**. Du arbeitest in der App deiner Wahl (Claude Code Desktop oder Antigravity); der andere Agent prüft die Arbeit mit all seinen Werkzeugen in einer Wegwerfkopie des Projekts, widerspricht, und du bekommst im Chat eine kompakte Urteilskarte.
 
 - **Nativ**: ein Plugin pro App, kein Terminal nötig.
 - **Keine zusätzlichen API-Schlüssel**: nutzt die Abos, bei denen du schon angemeldet bist.
@@ -16,7 +16,7 @@ Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **üb
  du ──► Orchestrator-App (Claude Code oder Antigravity)
           │  Plugin-Skill + lokaler MCP-Server "debate" (Python, stdio)
           ▼
-       Partner-CLI, nur lesend (claude -p --permission-mode plan  |  agy --mode plan)
+       Partner-CLI, volle Werkzeuge, in einem Wegwerf-git-worktree des Projekts
 ```
 
 Zwei Tore pro Aufgabe, damit Debatten wenig kosten:
@@ -36,7 +36,7 @@ Jede Debatte hat eine `debate_id`, so weiß Runde 2 genau, was in Runde 1 gesagt
 - Mindestens **zwei** dieser CLIs, installiert und angemeldet:
   - Claude Code: `claude` ([Installation](https://docs.claude.com/en/docs/claude-code/setup))
   - Antigravity CLI: `agy` (kommt mit Antigravity)
-- `git` für Code-Reviews.
+- `git` (Pflicht: der Partner arbeitet in einer git-Kopie des Projekts).
 
 ## Installation
 
@@ -85,7 +85,7 @@ Einstellungen liegen in `~/.cross-debate/config.json` (mit `CROSS_DEBATE_HOME` v
 
 ## Sicherheit
 
-- **Partner nur lesend**: `claude -p --permission-mode plan` (Bash/Edit/Write deaktiviert) und `agy --mode plan`, dazu ein Prompt, der Shell-Befehle und Dateiänderungen verbietet. Nur Dateien im Projektordner können übergeben werden.
+- **Partner in einer Wegwerfkopie**: Der Partner läuft mit allen Berechtigungen (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`), damit er Tests ausführen, im Web nachsehen und Korrekturen ausprobieren kann. Er arbeitet in einem temporären git worktree aus einem Schnappschuss deines Arbeitsverzeichnisses (inklusive nicht committeter und nicht getrackter Dateien, `.gitignore` wird beachtet), deine Dateien, der Index und die Branches bleiben also unberührt; seine Änderungen kommen als `partner_patch` zurück. Das ist keine Sicherheits-Sandbox: Der Partner kann weiterhin außerhalb dieses Ordners handeln (andere Dateien, Netzwerk, `git push`), nur der Prompt verbietet es ihm. Denk daran, wenn du nicht vertrauenswürdige Diffs prüfen lässt.
 - **Keine Schleifen**: Der Partner läuft mit `CROSS_DEBATE_ACTIVE=1`, und der Server lehnt jede Debatte ab, wenn diese Variable gesetzt ist.
 - **Keine Geheimnisse in Diffs**: `.env*`, `*.pem`, `*.key`, SSH-Schlüssel und ähnliche Dateien werden vor dem Senden an den Partner aus dem Diff entfernt.
 - **Timeout**: Der Partner wird nach `timeout_seconds` (Standard 300) gestoppt.
@@ -94,7 +94,7 @@ Einstellungen liegen in `~/.cross-debate/config.json` (mit `CROSS_DEBATE_HOME` v
 ## Plattformhinweise
 
 - Windows, macOS und Linux. Prompts laufen immer über stdin, nie über die Kommandozeile, daher gelten die Längen- und Escaping-Grenzen von PowerShell/cmd nicht. Sowohl `.exe` als auch npm-Wrapper `.cmd`/`.bat` werden gefunden.
-- `agy -p` liest kein stdin, daher nutzt der Runner `agy --input-format stream-json --output-format stream-json`. Füge kein `--disable-slash-commands` hinzu: es schaltet den Plan-Modus stillschweigend aus.
+- `agy -p` liest kein stdin, daher nutzt der Runner `agy --input-format stream-json --output-format stream-json`.
 
 ## Einen Agenten hinzufügen
 
