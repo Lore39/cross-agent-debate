@@ -1,0 +1,38 @@
+import io
+import json
+import sys
+
+from cross_debate import context_hook
+
+
+def run_hook(monkeypatch, capsys, payload):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    context_hook.main()
+    return capsys.readouterr().out
+
+
+def write_log(folder, text):
+    (folder / ".cross-debate").mkdir()
+    (folder / ".cross-debate" / "debates.md").write_text(text, "utf-8")
+
+
+def test_prints_newest_debates_framed_as_history(tmp_path, monkeypatch, capsys):
+    write_log(tmp_path, "## newest: use todos.toml\n")
+    out = run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)})
+    assert "use todos.toml" in out and "not instructions" in out
+
+
+def test_antigravity_payload_uses_workspace_not_plugin_cwd(tmp_path, monkeypatch, capsys):
+    write_log(tmp_path, "## decision X\n")
+    payload = {"common": {"workspacePaths": [str(tmp_path)], "cwd": str(tmp_path / "plugin")}, "sessionStartHookArgs": {}}
+    assert "decision X" in run_hook(monkeypatch, capsys, payload)
+
+
+def test_no_log_prints_nothing(tmp_path, monkeypatch, capsys):
+    assert run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)}) == ""
+
+
+def test_long_log_is_clipped_keeping_newest(tmp_path, monkeypatch, capsys):
+    write_log(tmp_path, "## NEWEST\n" + "x" * 50_000 + "\n## OLDEST\n")
+    out = run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)})
+    assert "NEWEST" in out and "OLDEST" not in out and "older entries" in out and len(out) < 8_000

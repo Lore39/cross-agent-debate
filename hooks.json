@@ -1,0 +1,11 @@
+{
+  "cross-debate-memory": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "uv run --quiet --no-sync --project . python -m cross_debate.context_hook",
+        "timeout": 30
+      }
+    ]
+  }
+}

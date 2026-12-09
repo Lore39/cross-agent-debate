@@ -7,6 +7,19 @@
   },
   "license": "MIT",
   "keywords": ["debate", "code-review", "multi-agent", "antigravity", "mcp"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-sync --project \"${CLAUDE_PLUGIN_ROOT}\" python -m cross_debate.context_hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
   "mcpServers": {
     "debate": {
       "command": "uv",
