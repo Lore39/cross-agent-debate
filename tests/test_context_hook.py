@@ -24,7 +24,7 @@ def test_prints_newest_debates_framed_as_history(tmp_path, monkeypatch, capsys):
 
 def test_antigravity_payload_uses_workspace_not_plugin_cwd(tmp_path, monkeypatch, capsys):
     write_log(tmp_path, "## decision X\n")
-    payload = {"common": {"workspacePaths": [str(tmp_path)], "cwd": str(tmp_path / "plugin")}, "sessionStartHookArgs": {}}
+    payload = {"hookEventName": "SessionStart", "workspacePaths": [str(tmp_path)], "cwd": str(tmp_path / "plugin")}
     assert "decision X" in run_hook(monkeypatch, capsys, payload)
 
 
@@ -36,3 +36,10 @@ def test_long_log_is_clipped_keeping_newest(tmp_path, monkeypatch, capsys):
     write_log(tmp_path, "## NEWEST\n" + "x" * 50_000 + "\n## OLDEST\n")
     out = run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)})
     assert "NEWEST" in out and "OLDEST" not in out and "older entries" in out and len(out) < 8_000
+
+
+def test_antigravity_gets_json_result(tmp_path, monkeypatch, capsys):
+    write_log(tmp_path, "## decision Y\n")
+    out = json.loads(run_hook(monkeypatch, capsys, {"hookEventName": "SessionStart", "workspacePaths": [str(tmp_path)]}))
+    assert "decision Y" in out["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert json.loads(run_hook(monkeypatch, capsys, {"hookEventName": "SessionStart", "workspacePaths": [str(tmp_path / "none")]})) == {}
