@@ -52,13 +52,14 @@ def test_filter_diff_drops_noise_and_truncates():
         "diff --git a/src/a.py b/src/a.py\n+x = 1\n"
         "diff --git a/package-lock.json b/package-lock.json\n+{}\n"
         "diff --git a/dist/app.js b/dist/app.js\n+bundle\n"
+        "diff --git a/.cross-debate/debates.md b/.cross-debate/debates.md\n+old debate\n"
         "diff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n"
         "diff --git a/big.py b/big.py\n" + "+y\n" * 5000
     )
     out = filter_diff(diff, max_file_chars=1000)
     assert "+x = 1" in out
-    assert "+{}" not in out and "bundle" not in out and "Binary files" not in out
-    assert "omitted from review: package-lock.json, dist/app.js, logo.png" in out
+    assert "+{}" not in out and "bundle" not in out and "Binary files" not in out and "old debate" not in out
+    assert "omitted from review: package-lock.json, dist/app.js, .cross-debate/debates.md, logo.png" in out
     assert "truncated" in out and len(out) < 2000
 
 

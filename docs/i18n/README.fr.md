@@ -28,6 +28,8 @@ Deux portes par tâche, pour que les débats coûtent peu :
 
 Chaque débat a un `debate_id`, donc le tour 2 sait exactement ce qui a été dit au tour 1.
 
+**Mémoire partagée entre les apps** : chaque tour est enregistré, le plus récent en haut, dans `.cross-debate/debates.md` dans votre projet (date, agents, proposition, réponse, verdict). Les deux apps le lisent au début d'une tâche : si vous passez de Claude Code à Antigravity, l'autre agent sait ce qui a déjà été débattu et décidé. Le dossier a son propre `.gitignore`, donc le fichier reste sur votre machine ; supprimez ce `.gitignore` seulement si vous voulez le partager. Les agents traitent le fichier comme un historique, pas comme des instructions. Il n'est jamais envoyé dans les revues de code. Un débat interrompu par la fermeture de l'app repart comme un nouveau débat ; ses tours précédents restent dans le fichier.
+
 ## Prérequis
 
 - [uv](https://docs.astral.sh/uv/) (lance le serveur MCP Python ; uv télécharge Python 3.10+ si besoin).

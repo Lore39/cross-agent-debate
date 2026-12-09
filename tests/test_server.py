@@ -98,6 +98,28 @@ def test_files_outside_project_rejected(tmp_path, partner):
         plan(tmp_path, files=["../secret.txt"])
 
 
+def test_rounds_are_logged_in_project(tmp_path, partner):
+    partner(["VERDICT: BLOCK\n- [high] plain-text passwords", "VERDICT: APPROVE"])
+    first = plan(tmp_path, proposal="Store passwords in plain text.")
+    plan(tmp_path, proposal="Hash with Argon2id.", debate_id=first["debate_id"])
+    folder = tmp_path / ".cross-debate"
+    log = (folder / "debates.md").read_text("utf-8")
+    assert first["log_file"].endswith("debates.md")
+    assert (folder / ".gitignore").read_text("utf-8") == "*\n"  # stays local unless the user opts in
+    assert log.count(f"plan debate `{first['debate_id']}`") == 2
+    assert "round 1/2 · claude vs antigravity · BLOCK (open)" in log and "round 2/2" in log and "APPROVE (final)" in log
+    # newest first: agents read from the top
+    assert log.index("Hash with Argon2id.") < log.index("Store passwords in plain text.") < log.index("plain-text passwords")
+    assert not list(folder.glob("*.tmp"))
+
+
+def test_log_failure_keeps_the_answer(tmp_path, partner):
+    partner(["VERDICT: APPROVE"])
+    (tmp_path / ".cross-debate").write_text("a file where the folder should be")
+    out = plan(tmp_path)
+    assert out["verdict"] == "APPROVE" and out["log_file"].startswith("not saved")
+
+
 def test_project_dir_must_be_absolute(tmp_path, partner):
     partner(["VERDICT: APPROVE"])
     for bad in ("", "relative/dir"):

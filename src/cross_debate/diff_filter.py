@@ -7,7 +7,7 @@ import re
 NOISY = re.compile(
     r"(^|/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|uv\.lock|poetry\.lock"
     r"|Pipfile\.lock|Cargo\.lock|composer\.lock|Gemfile\.lock|go\.sum)$"
-    r"|(^|/)(dist|build|out|target|node_modules|\.next|__pycache__|\.venv)/"
+    r"|(^|/)(dist|build|out|target|node_modules|\.next|__pycache__|\.venv|\.cross-debate)/"
     r"|\.(min\.js|min\.css|map|png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tgz|7z|woff2?|ttf|otf|eot|exe|dll|so|dylib|pyc|class|jar|mp[34]|wav)$",
     re.IGNORECASE,
 )

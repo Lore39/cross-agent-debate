@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "debate": {
-      "command": "uv",
-      "args": ["run", "--quiet", "--no-dev", "--project", "${CLAUDE_PLUGIN_ROOT}", "cross-debate"]
-    }
-  }
-}

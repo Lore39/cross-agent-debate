@@ -19,6 +19,7 @@ DEFAULTS = {
     "timeout_seconds": 300,
 }
 TRIGGERS = ("on_plan", "on_code", "both")
+LOG_FILE = ".cross-debate/debates.md"  # inside the project: shared by every app that works on it
 
 _session: dict = {}
 _debates: dict[str, dict] = {}
@@ -51,6 +52,21 @@ def update(changes: dict, save_default: bool = False) -> dict:
         tmp.write_text(json.dumps({**load_saved(), **changes}, indent=2), "utf-8")
         os.replace(tmp, path)  # atomic: a crash never leaves a half-written config
     return settings()
+
+
+def append_log(project_root: Path, entry: str) -> Path:
+    """Newest entry first: agents read files from the top, so recent decisions must come first."""
+    path = project_root / LOG_FILE
+    if not path.parent.is_dir():
+        path.parent.mkdir()
+        # Local by default: diffs and plans stay off GitHub, and a cloned repo does not ship "decisions".
+        (path.parent / ".gitignore").write_text("*\n", "utf-8")
+    old = path.read_text("utf-8") if path.exists() else ""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(entry + old, "utf-8")
+    # shortcut: two apps writing in the same instant can lose one entry; fine for one user, add a lock file if that changes
+    os.replace(tmp, path)
+    return path
 
 
 def new_debate(kind: str, partner: str) -> str:

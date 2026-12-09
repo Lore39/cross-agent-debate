@@ -28,6 +28,8 @@ Zwei Tore pro Aufgabe, damit Debatten wenig kosten:
 
 Jede Debatte hat eine `debate_id`, so weiß Runde 2 genau, was in Runde 1 gesagt wurde.
 
+**Gemeinsames Gedächtnis zwischen den Apps**: Jede Runde wird, die neueste oben, in `.cross-debate/debates.md` in deinem Projekt gespeichert (Datum, Agenten, Vorschlag, Antwort, Urteil). Beide Apps lesen die Datei zu Beginn einer Aufgabe; wechselst du von Claude Code zu Antigravity, weiß der andere Agent, was schon debattiert und entschieden wurde. Der Ordner hat eine eigene `.gitignore`, die Datei bleibt also auf deinem Rechner; lösche diese `.gitignore` nur, wenn du sie teilen willst. Die Agenten behandeln die Datei als Verlauf, nicht als Anweisungen. Sie wird nie in Code-Reviews mitgeschickt. Eine durch Schließen der App abgebrochene Debatte startet als neue Debatte; ihre früheren Runden bleiben in der Datei.
+
 ## Voraussetzungen
 
 - [uv](https://docs.astral.sh/uv/) (startet den Python-MCP-Server; uv lädt bei Bedarf Python 3.10+).

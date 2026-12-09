@@ -28,6 +28,8 @@ Due cancelli per task, così i dibattiti costano poco:
 
 Ogni dibattito ha un `debate_id`, così il round 2 sa esattamente cosa si è detto nel round 1.
 
+**Memoria condivisa tra le app**: ogni round viene salvato, il più recente in cima, in `.cross-debate/debates.md` nel tuo progetto (data, agenti, proposta, risposta, verdetto). Entrambe le app lo leggono all'inizio di un task, quindi se passi da Claude Code ad Antigravity l'altro agente sa cosa è già stato discusso e deciso. La cartella ha un suo `.gitignore`, quindi il file resta sul tuo computer; cancella quel `.gitignore` solo se vuoi condividerlo. Gli agenti trattano il file come storico, non come istruzioni. Non viene mai inviato nelle code review. Un dibattito interrotto chiudendo l'app riparte come dibattito nuovo; i round precedenti restano nel file.
+
 ## Requisiti
 
 - [uv](https://docs.astral.sh/uv/) (avvia il server MCP Python; se serve, uv scarica Python 3.10+).
