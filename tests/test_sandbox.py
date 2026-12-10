@@ -1,5 +1,8 @@
 import os
 import stat
+import subprocess
+import sys
+import threading
 import time
 
 import pytest
@@ -133,3 +136,21 @@ def test_old_abandoned_copies_are_swept_and_ours_is_deleted(tmp_path, monkeypatc
     with partner_copy(plain):
         pass
     assert sorted(p.name for p in temp.iterdir()) == ["cross-debate-fresh"]
+
+
+def test_copy_works_while_the_server_is_reading_its_stdin(tmp_path):
+    """The MCP server always has a thread blocked reading stdin: git must not inherit it (it hung on Windows)."""
+    root = make_repo(tmp_path / "repo")
+    code = ("import sys, threading, time; from pathlib import Path; from cross_debate.sandbox import partner_copy\n"
+            "threading.Thread(target=sys.stdin.buffer.read, daemon=True).start(); time.sleep(0.5)\n"
+            f"with partner_copy(Path({str(root)!r})): pass\n"
+            "print('done', flush=True)\nimport os; os._exit(0)")
+    proc = subprocess.Popen([sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                            env={**os.environ, "PYTHONPATH": "src"})
+    watchdog = threading.Timer(60, proc.kill)  # stdin stays open, like the real server's: a hang must not hang pytest
+    watchdog.start()
+    try:
+        assert proc.stdout.readline().strip() == "done"
+    finally:
+        watchdog.cancel()
+        proc.kill()

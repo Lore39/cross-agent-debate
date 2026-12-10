@@ -54,3 +54,16 @@ def test_hook_runs_as_a_plain_script_without_the_package_installed(tmp_path):
     out = subprocess.run([sys.executable, "-I", context_hook.__file__], input=json.dumps({"cwd": str(tmp_path)}),
                          capture_output=True, text=True, encoding="utf-8")
     assert out.returncode == 0 and "decision Z" in out.stdout
+
+
+def test_automatic_mode_gates_follow_the_saved_trigger(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CROSS_DEBATE_HOME", str(tmp_path / "home"))
+    assert run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)}) == ""  # no config: nothing
+    (tmp_path / "home").mkdir()
+    from cross_debate import state
+    assert state.config_path() == tmp_path / "home" / "config.json"  # the hook reads the same file
+    state.config_path().write_text('{"enabled": true, "trigger": "on_code"}', "utf-8")
+    out = run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)})
+    assert "AUTOMATIC DEBATE MODE IS ON" in out and "debate_code" in out and "debate_plan" not in out
+    state.config_path().write_text('{"enabled": false}', "utf-8")
+    assert run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)}) == ""

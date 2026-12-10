@@ -31,7 +31,7 @@ Settings last for this session. Add `save_default=true` only during `setup` or w
 
 ## Two-gate lifecycle (automatic mode on)
 
-The server instructions tell you whether automatic mode is on at session start; `/debate on|off` changes it during the session. Gates apply to tasks that change code, not to questions.
+At session start the server instructions, and the session-start note of this plugin, tell you whether automatic mode is on; `/debate on|off` changes it during the session. Gates apply to tasks that change code, not to questions.
 
 1. **Gate 1 - plan** (trigger `on_plan` or `both`): once you have a plan and before writing any code, call `debate_plan(proposal=<plan>, context=<user request and constraints>, files=<relevant existing files>, project_dir=...)`.
 2. **Execution**: implement the agreed plan. No debate calls while writing individual files. If `allow_subagents` is true you may delegate repetitive execution to your own sub-agents; if false, do it yourself.

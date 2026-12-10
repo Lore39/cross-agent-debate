@@ -36,8 +36,9 @@ NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" el
 
 def git(cwd: Path, *args: str, env: dict | None = None) -> str:
     try:
+        # stdin=DEVNULL: on Windows git blocks on the MCP server's stdin while the server is reading it
         done = subprocess.run(["git", "-c", "core.hooksPath=" + os.devnull, *args], cwd=cwd, capture_output=True,
-                              text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
                               env={**os.environ, **IDENTITY, **(env or {})}, **NO_WINDOW)
     except FileNotFoundError as exc:
         raise RuntimeError("git is required for debates: the partner works in a git copy of the project") from exc

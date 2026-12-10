@@ -21,7 +21,7 @@ def kill_tree(proc) -> None:
     try:
         if WINDOWS:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+                           stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             os.killpg(proc.pid, signal.SIGKILL)  # own process group, see start_new_session below
     except (OSError, ProcessLookupError):
