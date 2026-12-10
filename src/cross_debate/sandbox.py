@@ -96,9 +96,12 @@ def _skip(_folder: str, names: list[str]) -> list[str]:
 
 def relink(text: str, copy: Path, real: Path) -> str:
     """Point paths and file:// links into the partner's copy (deleted after the round) at the real project."""
-    for c in {copy, copy.resolve()}:
-        for old, new in ((c.as_posix(), real.as_posix()), (str(c), str(real))):
-            text = re.sub(re.escape(old), lambda _: new, text, flags=re.IGNORECASE)  # lambda: no escapes in Windows paths
+    pairs = {(c.as_posix(), real.as_posix()) for c in (copy, copy.resolve())}
+    pairs |= {(str(c), str(real)) for c in (copy, copy.resolve())}
+    # Longest first: on macOS /var/folders/... is a symlink to /private/var/folders/..., so the short path
+    # is part of the long one, and replacing it first would leave a stray "/private" before the real path.
+    for old, new in sorted(pairs, key=lambda p: len(p[0]), reverse=True):
+        text = re.sub(re.escape(old), lambda _: new, text, flags=re.IGNORECASE)  # lambda: no escapes in Windows paths
     return text
 
 
