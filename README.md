@@ -97,7 +97,7 @@ Settings are saved in `~/.cross-debate/config.json` (set `CROSS_DEBATE_HOME` to 
 
 - Windows, macOS and Linux. Prompts always go through stdin, never the command line, so length and quoting limits of PowerShell/cmd do not apply. Both `.exe` and npm `.cmd`/`.bat` wrappers are found.
 - `agy -p` cannot read stdin, so the runner uses `agy --input-format stream-json --output-format stream-json`.
-- Tested on Windows 11 and on macOS (Apple Silicon) with Claude Code and Antigravity, in both directions. Linux is not tested yet. On macOS and Linux, if the app is killed in the middle of a debate, the partner may keep running until its timeout: the Windows job object that stops it has no equivalent there yet.
+- Tested on Windows 11 and on macOS (Apple Silicon) with Claude Code and Antigravity, in both directions. Linux is not tested yet. If the app is closed in the middle of a debate, the partner stops with it: on Windows through a job object, on macOS and Linux because the server stops it when it is told to quit (SIGTERM, SIGHUP) or when the app's connection closes. Checked on Windows and macOS.
 - Other agents (Codex, Gemini CLI, ...) are not supported or tested yet. To add one, see below: issues and pull requests with test results are welcome.
 - Git submodules are not copied: in the partner's copy their folders are empty, so it cannot review code inside them.
 - `tools/watch_partner.ps1` (Windows) and `tools/watch_partner.py` (macOS, Linux) show the processes of a running debate live, to check that closing the app also stops the partner.

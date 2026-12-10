@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -64,6 +65,41 @@ def test_whole_tree_is_killed(tmp_path, stop):
     assert time.monotonic() - start < 3.5  # returned before the grandchild would have finished
     time.sleep(5)
     assert not marker.exists(), "the grandchild survived the kill"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX quit signals; Windows uses the job object")
+@pytest.mark.parametrize("sig", ["SIGTERM", "SIGHUP"])
+def test_partner_dies_when_the_server_is_told_to_quit(tmp_path, sig):
+    """Quitting the app sends the server SIGTERM: the partner, in its own process group, must stop with it."""
+    pidfile = tmp_path / "pid"
+    exe = wrapper(tmp_path, f"import os, time\nopen(r'{pidfile}', 'w').write(str(os.getpid()))\ntime.sleep(60)")
+    server_code = ("import asyncio, sys\n"
+                   "from cross_debate.runners.base import BaseRunner, kill_children_on_exit\n"
+                   "class R(BaseRunner):\n"
+                   "    name = 'script'\n"
+                   "    def command(self, exe): return [exe]\n"
+                   "kill_children_on_exit()\n"
+                   "try:\n"
+                   "    asyncio.run(R().run(sys.argv[1], 'x', sys.argv[2], 60))\n"
+                   "except KeyboardInterrupt:\n"
+                   "    pass\n")
+    server = subprocess.Popen([sys.executable, "-c", server_code, exe, str(tmp_path)],
+                              env={**os.environ, "PYTHONPATH": "src"})
+    for _ in range(100):  # the grandchild is up
+        if pidfile.exists() and pidfile.read_text():
+            break
+        time.sleep(0.1)
+    child = int(pidfile.read_text())
+    server.send_signal(getattr(signal, sig))
+    assert server.wait(timeout=10) == 0  # unwound cleanly, not killed by the signal
+    for _ in range(50):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(child, signal.SIGKILL)
+    pytest.fail("the partner survived the server")
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows job object")
