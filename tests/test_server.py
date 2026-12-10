@@ -192,3 +192,21 @@ def test_partner_edits_come_back_as_patch_and_never_touch_the_project(tmp_path, 
     assert "+x = 2" in out["partner_patch"]
     assert (tmp_path / "app.py").read_text("utf-8") == "x = 1\n"
     assert "Patch proposed by antigravity" in (tmp_path / state.LOG_FILE).read_text("utf-8")
+
+
+def test_user_gets_real_paths_but_partner_history_keeps_copy_paths(tmp_path, partner, monkeypatch):
+    project = tmp_path / "proj"
+    project.mkdir()
+
+    class LinkingRunner(FakeRunner):
+        async def run(self, exe, prompt, cwd, timeout):
+            self.prompts.append(prompt)
+            return f"VERDICT: CHALLENGE\nOBJECTIONS:\n- [high] bug in {Path(cwd) / 'app.py'}"
+
+    partner([])
+    fake = LinkingRunner("antigravity", [])
+    monkeypatch.setattr(server, "RUNNERS", {"antigravity": fake})
+    first = plan(project)
+    assert str(project / "app.py") in first["response"]  # the user can open it
+    plan(project, proposal="Fixed.", debate_id=first["debate_id"])
+    assert str(project) not in fake.prompts[1]  # round 2 never points the partner at the real project

@@ -7,6 +7,7 @@ the user's files, index and branches are never touched, and its edits come back 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -62,9 +63,18 @@ def _skip(_folder: str, names: list[str]) -> list[str]:
     return [n for n in names if n == ".git" or SECRET.search(n) or NOISY.search(n + "/")]
 
 
+def relink(text: str, copy: Path, real: Path) -> str:
+    """Point paths and file:// links into the partner's copy (deleted after the round) at the real project."""
+    for c in {copy, copy.resolve()}:
+        for old, new in ((c.as_posix(), real.as_posix()), (str(c), str(real))):
+            text = re.sub(re.escape(old), lambda _: new, text, flags=re.IGNORECASE)  # lambda: no escapes in Windows paths
+    return text
+
+
 @contextmanager
 def partner_copy(root: Path):
-    """Yield (folder the partner works in, function that returns its edits as a git patch)."""
+    """Yield (folder the partner works in, function returning its edits as a git patch,
+    function pointing paths in its text at the real project)."""
     scratch = Path(tempfile.mkdtemp(prefix="cross-debate-"))
     work = scratch / "project"
     top = _toplevel(root)
@@ -88,7 +98,7 @@ def partner_copy(root: Path):
             git(work, "add", "-A", "--", ".", *DEPS)
             return git(work, "diff", "--cached", base, "--", ".", ":(exclude).cross-debate")
 
-        yield cwd, changes
+        yield cwd, changes, lambda text: relink(text, work, top or root)  # from the copy's root: links outside cwd too
     finally:
         if top:
             for _ in range(2):

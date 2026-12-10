@@ -1,7 +1,7 @@
 import pytest
 
 from cross_debate import sandbox
-from cross_debate.sandbox import git, partner_copy
+from cross_debate.sandbox import git, partner_copy, relink
 
 
 def make_repo(path):
@@ -23,7 +23,7 @@ def test_git_repo_partner_edits_stay_in_the_copy(tmp_path):
     (root / ".cross-debate" / "debates.md").write_text("## past debate\n", "utf-8")
     status_before = git(root, "status", "--porcelain")
 
-    with partner_copy(root) as (cwd, changes):
+    with partner_copy(root) as (cwd, changes, to_real):
         assert cwd != root
         assert (cwd / "app.py").read_text("utf-8") == "v2 uncommitted\n"  # sees the work in progress
         assert (cwd / "new.py").exists() and not (cwd / ".env").exists()  # untracked yes, ignored secrets no
@@ -43,7 +43,7 @@ def test_subfolder_of_repo(tmp_path):
     root = make_repo(tmp_path / "repo")
     (root / "pkg").mkdir()
     (root / "pkg" / "mod.py").write_text("x\n", "utf-8")
-    with partner_copy(root / "pkg") as (cwd, changes):
+    with partner_copy(root / "pkg") as (cwd, changes, to_real):
         assert (cwd / "mod.py").exists()
         (cwd / "mod.py").write_text("y\n", "utf-8")
         assert "pkg/mod.py" in changes()
@@ -54,7 +54,7 @@ def test_plain_folder_is_copied_without_secrets_and_heavy_dirs(tmp_path):
     (root / "node_modules" / "lib").mkdir(parents=True)
     (root / "app.py").write_text("v1\n", "utf-8")
     (root / ".env").write_text("SECRET=1\n", "utf-8")
-    with partner_copy(root) as (cwd, changes):
+    with partner_copy(root) as (cwd, changes, to_real):
         assert (cwd / "app.py").exists() and not (cwd / ".env").exists() and not (cwd / "node_modules").exists()
         (cwd / "app.py").write_text("v2\n", "utf-8")
         assert "+v2" in changes()
@@ -65,7 +65,7 @@ def test_dependency_folders_stay_out_of_snapshot_and_patch(tmp_path):
     root = make_repo(tmp_path / "repo")
     (root / ".venv" / "lib").mkdir(parents=True)  # not in .gitignore on purpose
     (root / ".venv" / "lib" / "big.py").write_text("x\n", "utf-8")
-    with partner_copy(root) as (cwd, changes):
+    with partner_copy(root) as (cwd, changes, to_real):
         assert not (cwd / ".venv").exists()
         (cwd / "node_modules" / "pkg").mkdir(parents=True)  # partner installs dependencies to run tests
         (cwd / "node_modules" / "pkg" / "index.js").write_text("y\n", "utf-8")
@@ -82,3 +82,21 @@ def test_missing_git_gives_a_clear_error(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="git is required"):
         with partner_copy(tmp_path):
             pass
+
+
+def test_relink_points_copy_paths_at_the_real_project(tmp_path):
+    copy, real = tmp_path / "cross-debate-x" / "project", tmp_path / "My Repo"
+    text = (f"see [a.py](file:///{copy.as_posix()}/a.py#L2) and {copy / 'b.py'} "
+            f"and {copy.as_posix().upper()}/c.py")
+    out = relink(text, copy, real)
+    assert "cross-debate-x" not in out.lower()
+    assert f"file:///{real.as_posix()}/a.py#L2" in out and str(real / "b.py") in out
+
+
+def test_links_from_a_subfolder_project_point_at_the_real_repo(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    (root / "pkg").mkdir()
+    with partner_copy(root / "pkg") as (cwd, changes, to_real):
+        text = f"[r](file:///{(cwd.parent / 'app.py').as_posix()}) {cwd / 'mod.py'}"
+        out = to_real(text)
+    assert f"file:///{(root / 'app.py').as_posix()}" in out and str(root / "pkg" / "mod.py") in out

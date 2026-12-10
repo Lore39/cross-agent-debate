@@ -149,11 +149,12 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
 
     prompt = build_prompt(kind, material, partner=partner, orchestrator=caller, round_no=round_no,
                           max_rounds=max_rounds, history=debate["rounds"], files=rel_files, context=context)
-    with sandbox.partner_copy(root) as (copy_dir, changes):
-        response = await RUNNERS[partner].run(partners[partner], prompt, str(copy_dir), s["timeout_seconds"])
+    with sandbox.partner_copy(root) as (copy_dir, changes, to_real):
+        raw = await RUNNERS[partner].run(partners[partner], prompt, str(copy_dir), s["timeout_seconds"])
+        response = to_real(raw)  # for the user and the log; the partner's own history keeps its copy paths
         patch = filter_diff(changes())
     verdict = parse_verdict(response)
-    debate["rounds"].append({"round": round_no, "material": material, "response": response, "verdict": verdict})
+    debate["rounds"].append({"round": round_no, "material": material, "response": raw, "verdict": verdict})
     done = (verdict == "APPROVE" and not has_high_objection(response)) or round_no >= max_rounds
     who = caller or "orchestrator"
     entry = (f"\n## {datetime.now():%Y-%m-%d %H:%M} · {kind} debate `{debate_id}` · round {round_no}/{max_rounds}"
