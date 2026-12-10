@@ -1,5 +1,9 @@
 # cross-agent-debate
 
+[![tests](https://github.com/Lore39/cross-agent-debate/actions/workflows/tests.yml/badge.svg)](https://github.com/Lore39/cross-agent-debate/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6e7781?style=flat)](../../LICENSE)
+
 [English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **中文**
 
 让你电脑上已经安装的 AI 编程代理**辩论你的方案并互相审查代码**。你在自己喜欢的应用(Claude Code Desktop 或 Antigravity)里工作;另一个代理在项目的一次性副本中使用全部工具审查、提出反驳,最后你会在聊天中收到一张简洁的裁决卡。
@@ -10,14 +14,23 @@
 - **对称**:在 Claude Code 中,伙伴是 Antigravity;在 Antigravity 中,伙伴是 Claude Code。更多代理(Codex 等)可接入 runner 注册表。
 - **任何语言**:命令为英文,辩论和裁决使用你的语言。
 
+## 示例
+
+本仓库一次真实的两轮代码审查([`361fac3`](https://github.com/Lore39/cross-agent-debate/commit/361fac3)):Antigravity 在 `relink()` 中发现了 macOS 符号链接问题,在一次性副本里跑通 `pytest` 并返回未应用的 `partner_patch`。Claude 采纳了按长度排序的改法,同时保留 Windows 路径处理,并输出简洁裁决卡。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/session-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/session-light.png">
+  <img alt="在 Claude Code 中对 src/cross_debate/sandbox.py 运行 /debate-review：Antigravity 返回 CHALLENGE 与 partner_patch，最终输出 APPROVE 裁决卡" src="../assets/session-light.png" width="100%">
+</picture>
+
 ## 工作原理
 
-```
- 你 ──► 编排者应用 (Claude Code 或 Antigravity)
-          │  插件 skill + 本地 MCP 服务器 "debate" (Python, stdio)
-          ▼
-       partner CLI,完整工具,运行在项目的一次性 git worktree 中
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/architecture-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/architecture-light.png">
+  <img alt="双关卡辩论、本地 MCP 服务器、伙伴 CLI 的一次性 git worktree 以及共享日志 .cross-debate/debates.md 示意图" src="../assets/architecture-light.png" width="100%">
+</picture>
 
 每个任务两道关卡,让辩论成本很低:
 
@@ -42,14 +55,14 @@
 
 **Claude Code**(Desktop 的 Code 标签页或 CLI):
 
-```
+```text
 /plugin marketplace add Lore39/cross-agent-debate
 /plugin install cross-agent-debate@cross-agent-debate
 ```
 
 **Antigravity**(App、IDE 和 CLI 共用插件):
 
-```
+```bash
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
@@ -76,6 +89,14 @@ agy plugin install ./cross-agent-debate
 
 **伙伴的模型**:伙伴使用其 CLI 的默认模型。对 `agy`,在 `agy` 内用 `/model` 或 `/config` 设置一次;对 Claude Code,用 `/model`。
 
+## 安全
+
+- **在一次性副本中工作的 partner**:partner 以完整权限运行(`claude -p --dangerously-skip-permissions`、`agy --dangerously-skip-permissions`),因此可以运行测试、浏览网页、尝试修复。它在一个临时 git worktree 中工作,该 worktree 由你工作目录的快照生成(包含未提交和未跟踪的文件,遵守 `.gitignore`),所以你的文件、索引和分支永远不会被改动;它的修改以 `partner_patch` 的形式返回。这不是安全沙箱:partner 仍然可以在该文件夹之外操作(其他文件、网络、`git push`),只有提示词禁止它这样做。审查不可信的 diff 时请注意这一点。
+- **防止循环**:伙伴以 `CROSS_DEBATE_ACTIVE=1` 运行,设置了该变量时服务器会拒绝任何辩论调用。
+- **diff 中不含机密**:`.env*`、`*.pem`、`*.key`、SSH 密钥等文件会在发送给伙伴之前从 diff 中移除。
+- **超时**:伙伴在 `timeout_seconds`(默认 300)后被终止。
+- **检测范围**:只检查 `PATH` 和各 CLI 的标准安装目录,从不扫描你的个人文件夹。
+
 ## MCP 工具
 
 | 工具 | 参数 | 用途 |
@@ -84,14 +105,6 @@ agy plugin install ./cross-agent-debate
 | `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | 会话设置,可选择保存为默认值。 |
 | `debate_plan` | `proposal, project_dir, files, context, debate_id` | 方案辩论,每次调用一轮。 |
 | `debate_code` | `summary, project_dir, git_diff, files, debate_id` | 对过滤后的 diff 进行代码审查。 |
-
-## 安全
-
-- **在一次性副本中工作的 partner**:partner 以完整权限运行(`claude -p --dangerously-skip-permissions`、`agy --dangerously-skip-permissions`),因此可以运行测试、浏览网页、尝试修复。它在一个临时 git worktree 中工作,该 worktree 由你工作目录的快照生成(包含未提交和未跟踪的文件,遵守 `.gitignore`),所以你的文件、索引和分支永远不会被改动;它的修改以 `partner_patch` 的形式返回。这不是安全沙箱:partner 仍然可以在该文件夹之外操作(其他文件、网络、`git push`),只有提示词禁止它这样做。审查不可信的 diff 时请注意这一点。
-- **防止循环**:伙伴以 `CROSS_DEBATE_ACTIVE=1` 运行,设置了该变量时服务器会拒绝任何辩论调用。
-- **diff 中不含机密**:`.env*`、`*.pem`、`*.key`、SSH 密钥等文件会在发送给伙伴之前从 diff 中移除。
-- **超时**:伙伴在 `timeout_seconds`(默认 300)后被终止。
-- **检测范围**:只检查 `PATH` 和各 CLI 的标准安装目录,从不扫描你的个人文件夹。
 
 ## 平台说明
 
@@ -108,7 +121,7 @@ agy plugin install ./cross-agent-debate
 
 ## 开发
 
-```
+```bash
 uv run pytest
 ```
 
