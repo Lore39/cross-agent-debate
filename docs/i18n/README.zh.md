@@ -32,10 +32,10 @@
 
 ## 环境要求
 
-- [uv](https://docs.astral.sh/uv/)(运行 Python MCP 服务器;如有需要,uv 会下载 Python 3.10+)。
+- [uv](https://docs.astral.sh/uv/)(运行 Python MCP 服务器;如有需要,uv 会下载 Python 3.10+)。它必须位于应用能看到的 `PATH` 中:在 macOS 上,从 Dock 打开的应用会从登录 shell 获取 `PATH`,所以请先在新终端中确认 `uv --version` 可以运行,然后重启应用。否则 `debate` 服务器将无法连接,且不会有其他提示。
 - 以下 CLI 中至少**两个**已安装并登录:
   - Claude Code:`claude`([安装](https://docs.claude.com/en/docs/claude-code/setup))
-  - Antigravity CLI:`agy`(随 Antigravity 提供)
+  - Antigravity CLI:`agy`(在 Windows 上随 Antigravity 提供;在 macOS 上需单独安装:[安装](https://antigravity.google/docs/cli/install))
 - `git`(必需:partner 在项目的 git 副本中工作)。
 
 ## 安装
@@ -53,6 +53,8 @@
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
+
+请从干净的克隆安装:在 macOS 和 Linux 上,如果文件夹中有 `.venv`(由 `uv run` 创建,例如运行测试时),`agy plugin install` 会因其中的符号链接而拒绝安装。请先删除 `.venv`。
 
 在两个应用中都安装,即可从任意一方发起辩论。然后重启应用并运行 `/debate setup`。
 
@@ -95,7 +97,7 @@ agy plugin install ./cross-agent-debate
 
 - 支持 Windows、macOS 和 Linux。提示词始终通过 stdin 传递,从不通过命令行,因此不受 PowerShell/cmd 的长度和转义限制。`.exe` 与 npm 的 `.cmd`/`.bat` 包装脚本都能被找到。
 - `agy -p` 无法读取 stdin,因此 runner 使用 `agy --input-format stream-json --output-format stream-json`。
-- 已在 Windows 11 上用 Claude Code 和 Antigravity 双向测试。macOS 和 Linux 尚未测试。在这两个系统上,如果在辩论中途强制关闭应用,伙伴可能会一直运行到超时:用于停止它的 Windows job object 在那里还没有对应机制。
+- 已在 Windows 11 和 macOS(Apple Silicon)上用 Claude Code 和 Antigravity 双向测试。Linux 尚未测试。如果在辩论中途关闭应用,伙伴会随之停止:在 Windows 上通过 job object;在 macOS 和 Linux 上,服务器在收到退出信号(SIGTERM、SIGHUP)或与应用的连接断开时会停止它。已在 Windows 和 macOS 上验证。
 - 其他代理(Codex、Gemini CLI 等)尚未支持,也未测试。添加方法见下文:欢迎提交附带测试结果的 issue 和 pull request。
 - 不会复制 git 子模块:在伙伴的副本中,子模块目录是空的,因此它无法审查其中的代码。
 - `tools/watch_partner.ps1`(Windows)和 `tools/watch_partner.py`(macOS、Linux)可实时显示正在进行的辩论的进程,用于确认关闭应用时伙伴也会停止。

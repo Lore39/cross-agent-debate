@@ -104,6 +104,21 @@ def test_relink_points_copy_paths_at_the_real_project(tmp_path):
     assert f"file:///{real.as_posix()}/a.py#L2" in out and str(real / "b.py") in out
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX symlinked temp folder, as on macOS")
+def test_relink_with_a_symlinked_temp_folder_leaves_no_stray_prefix(monkeypatch):
+    """macOS: the copy lives in /var/folders/..., which resolves to /private/var/folders/...; the partner may
+    report either form. Several copies, so the order of the paths inside relink cannot hide the bug by luck."""
+    real_resolve = type(sandbox.Path("/")).resolve
+    monkeypatch.setattr(type(sandbox.Path("/")), "resolve",
+                        lambda self, *a, **k: sandbox.Path("/private" + self.as_posix())
+                        if self.as_posix().startswith("/var/") else real_resolve(self, *a, **k))
+    real = sandbox.Path("/Users/me/My Repo")
+    for i in range(20):
+        copy = sandbox.Path(f"/var/folders/ab/T/cross-debate-{i}/project")
+        text = f"see [a.py](file:///private{copy.as_posix()}/a.py) and {copy}/b.py"
+        assert relink(text, copy, real) == f"see [a.py](file://{real}/a.py) and {real}/b.py"
+
+
 def test_links_from_a_subfolder_project_point_at_the_real_repo(tmp_path):
     root = make_repo(tmp_path / "repo")
     (root / "pkg").mkdir()

@@ -216,7 +216,10 @@ async def debate_code(
 
 def main() -> None:
     kill_children_on_exit()  # before any partner starts: children inherit the job
-    mcp.run()
+    try:
+        mcp.run()
+    except KeyboardInterrupt:  # Ctrl-C, or the app quitting (see kill_children_on_exit): partners already stopped
+        pass
 
 
 if __name__ == "__main__":

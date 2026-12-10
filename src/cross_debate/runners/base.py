@@ -29,17 +29,33 @@ def kill_tree(proc) -> None:
 
 
 _job = None  # kept open for the whole life of the server: closing it is what kills the children
+_running: set = set()  # partners alive right now, for _quit
+
+
+def _quit(_signum, _frame) -> None:
+    """SIGTERM/SIGHUP: the app is quitting. By default Python would die on the spot, and the partner, in its own
+    process group, would run on with no timeout (the timeout lives in this server). Stop it, then unwind like Ctrl-C,
+    so the debate's cleanup also removes its copy of the project."""
+    for proc in list(_running):
+        kill_tree(proc)
+    raise KeyboardInterrupt
 
 
 def kill_children_on_exit() -> bool:
-    """Windows: put this server in a job that kills every process in it once the server is gone.
+    """Stop the partner when the app closes mid-debate: the partner runs with full permissions, it must not run on.
 
-    The partner runs with full permissions; if the app is closed mid-debate the server is killed and,
-    without this, Windows lets the partner run on. Children inherit the job, so call it before starting any.
-    Elsewhere the partner has its own process group (see run) and this is a no-op."""
+    Windows: put this server in a job that kills every process in it once the server is gone, even killed hard.
+    Children inherit the job, so call it before starting any. Returns True once the job is set.
+    macOS/Linux: the partner has its own process group (see run), so a quit signal is turned into a stop (see _quit).
+    An app killed hard sends no signal, but the server's stdin then closes and it shuts down, stopping the partner
+    the same way. Only a SIGKILL to the server itself leaves the partner to finish its turn. Returns False."""
     global _job
-    if not WINDOWS or _job is not None:
-        return _job is not None
+    if not WINDOWS:
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, _quit)
+        return False
+    if _job is not None:
+        return True
     import ctypes
     from ctypes import wintypes
 
@@ -98,6 +114,7 @@ class BaseRunner:
             )
         except OSError as exc:
             raise RunnerError(f"cannot start {self.name} at {exe}: {exc}") from exc
+        _running.add(proc)
         try:
             # always stdin: no command-line length or quoting limits on Windows
             out, err = await asyncio.wait_for(proc.communicate(self.encode(prompt).encode("utf-8")), timeout)
@@ -108,6 +125,8 @@ class BaseRunner:
         except BaseException:  # tool call cancelled by the user: stop the partner, do not let it run on
             kill_tree(proc)
             raise
+        finally:
+            _running.discard(proc)
         stdout, stderr = out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
         if proc.returncode != 0:
             tail = (stderr or stdout).strip()[-1500:]
