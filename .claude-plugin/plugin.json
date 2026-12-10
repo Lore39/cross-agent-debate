@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --no-sync --project \"${CLAUDE_PLUGIN_ROOT}\" python -m cross_debate.context_hook",
+            "command": "uv run --quiet --no-project python \"${CLAUDE_PLUGIN_ROOT}/src/cross_debate/context_hook.py\"",
             "timeout": 30
           }
         ]

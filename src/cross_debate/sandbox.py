@@ -9,7 +9,9 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import contextmanager
@@ -21,9 +23,14 @@ from .state import LOG_FILE
 # commit-tree / commit need an identity even when the user never configured one
 IDENTITY = {"GIT_AUTHOR_NAME": "cross-debate", "GIT_AUTHOR_EMAIL": "cross-debate@localhost",
             "GIT_COMMITTER_NAME": "cross-debate", "GIT_COMMITTER_EMAIL": "cross-debate@localhost"}
-# Dependency folders: thousands of files git would hash on every round, and never part of a review.
-# Only these, not dist/build: those names can hold real source.
-DEPS = [f":(exclude,glob)**/{d}/**" for d in ("node_modules", ".venv", "venv", "__pycache__")]
+# Kept out of the copy and the patch. Dependency folders: thousands of files git would hash every round, never
+# part of a review (not dist/build: those names can hold real source). Secrets: same list as diff_filter.SECRET,
+# for files that exist but are not git-ignored.
+EXCLUDE = [f":(exclude,glob,icase){p}" for p in (
+    "**/node_modules/**", "**/.venv/**", "**/venv/**", "**/__pycache__/**",
+    "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx",
+    "**/.aws/credentials")]
+STALE_SECONDS = 86_400  # a copy older than this belongs to a server that was killed mid-debate
 NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
@@ -55,8 +62,30 @@ def _snapshot(top: Path, scratch: Path) -> str:
     if real.exists():
         shutil.copyfile(real, index)  # reuse git's stat cache: no rehash of every file
     env = {"GIT_INDEX_FILE": str(index)}
-    git(top, "add", "-A", "--", ".", *DEPS, env=env)
+    git(top, "add", "-A", "--", ".", *EXCLUDE, env=env)
     return git(top, "commit-tree", git(top, "write-tree", env=env), "-m", "cross-debate snapshot")
+
+
+def _rmtree(path: Path) -> None:
+    """Delete a folder, read-only files included (git marks its objects read-only on Windows)."""
+    def force(func, target, _exc):
+        try:
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+        except OSError:
+            pass
+    shutil.rmtree(path, **({"onexc": force} if sys.version_info >= (3, 12) else {"onerror": force}))
+
+
+def _sweep_stale(tmp_root: Path) -> None:
+    """Copies left when the app was closed mid-debate: the server was killed, so its cleanup never ran."""
+    cutoff = time.time() - STALE_SECONDS
+    for old in tmp_root.glob("cross-debate-*"):
+        try:
+            if old.is_dir() and old.stat().st_mtime < cutoff:
+                _rmtree(old)
+        except OSError:
+            pass
 
 
 def _skip(_folder: str, names: list[str]) -> list[str]:
@@ -75,17 +104,19 @@ def relink(text: str, copy: Path, real: Path) -> str:
 def partner_copy(root: Path):
     """Yield (folder the partner works in, function returning its edits as a git patch,
     function pointing paths in its text at the real project)."""
+    _sweep_stale(Path(tempfile.gettempdir()))
     scratch = Path(tempfile.mkdtemp(prefix="cross-debate-"))
     work = scratch / "project"
     top = _toplevel(root)
     try:
         if top:
+            git(top, "worktree", "prune")  # forget copies swept above
             git(top, "worktree", "add", "--detach", "--quiet", str(work), _snapshot(top, scratch))
             cwd = work / root.relative_to(top)
         else:  # not a git repo: plain copy without heavy folders and secrets, then a local repo to diff against
             shutil.copytree(root, work, ignore=_skip)
             git(work, "init", "--quiet")
-            git(work, "add", "-A", "--", ".", *DEPS)
+            git(work, "add", "-A", "--", ".", *EXCLUDE)
             git(work, "commit", "--quiet", "--allow-empty", "-m", "cross-debate snapshot")
             cwd = work
         base = git(work, "rev-parse", "HEAD")
@@ -95,7 +126,7 @@ def partner_copy(root: Path):
             shutil.copyfile(log, cwd / LOG_FILE)
 
         def changes() -> str:
-            git(work, "add", "-A", "--", ".", *DEPS)
+            git(work, "add", "-A", "--", ".", *EXCLUDE)
             return git(work, "diff", "--cached", base, "--", ".", ":(exclude).cross-debate")
 
         yield cwd, changes, lambda text: relink(text, work, top or root)  # from the copy's root: links outside cwd too
@@ -107,7 +138,7 @@ def partner_copy(root: Path):
                     break
                 except (RuntimeError, OSError):
                     time.sleep(1)  # Windows: the killed partner may hold a file for a moment
-        shutil.rmtree(scratch, ignore_errors=True)
+        _rmtree(scratch)
         if top:
             try:
                 git(top, "worktree", "prune")

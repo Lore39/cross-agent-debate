@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import sys
 
 from cross_debate import context_hook
@@ -43,3 +44,13 @@ def test_antigravity_gets_json_result(tmp_path, monkeypatch, capsys):
     out = json.loads(run_hook(monkeypatch, capsys, {"hookEventName": "SessionStart", "workspacePaths": [str(tmp_path)]}))
     assert "decision Y" in out["injectSteps"][0]["systemMessage"]["systemMessage"]
     assert json.loads(run_hook(monkeypatch, capsys, {"hookEventName": "SessionStart", "workspacePaths": [str(tmp_path / "none")]})) == {}
+
+
+def test_hook_runs_as_a_plain_script_without_the_package_installed(tmp_path):
+    from cross_debate import state
+    assert context_hook.LOG_FILE == state.LOG_FILE
+    (tmp_path / ".cross-debate").mkdir()
+    (tmp_path / ".cross-debate" / "debates.md").write_text("## decision Z\n", "utf-8")
+    out = subprocess.run([sys.executable, "-I", context_hook.__file__], input=json.dumps({"cwd": str(tmp_path)}),
+                         capture_output=True, text=True, encoding="utf-8")
+    assert out.returncode == 0 and "decision Z" in out.stdout

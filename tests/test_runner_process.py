@@ -3,6 +3,7 @@
 import asyncio
 import os
 import stat
+import subprocess
 import sys
 import time
 
@@ -61,3 +62,20 @@ def test_whole_tree_is_killed(tmp_path, stop):
     assert time.monotonic() - start < 3.5  # returned before the grandchild would have finished
     time.sleep(5)
     assert not marker.exists(), "the grandchild survived the kill"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows job object")
+def test_partner_dies_when_the_server_is_killed():
+    """The app closed mid-debate kills the server hard: its child (the partner) must not run on."""
+    server = subprocess.Popen(
+        [sys.executable, "-c",
+         "from cross_debate.runners.base import kill_children_on_exit as k; import subprocess, sys, time;"
+         "assert k(); c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);"
+         "print(c.pid, flush=True); time.sleep(60)"],
+        stdout=subprocess.PIPE, text=True, env={**os.environ, "PYTHONPATH": "src"})
+    child = int(server.stdout.readline())
+    subprocess.run(["taskkill", "/F", "/PID", str(server.pid)], capture_output=True)  # no /T: only the server
+    server.wait()
+    time.sleep(1)
+    alive = subprocess.run(["tasklist", "/FI", f"PID eq {child}", "/NH"], capture_output=True, text=True).stdout
+    assert str(child) not in alive

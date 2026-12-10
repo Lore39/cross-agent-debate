@@ -12,6 +12,7 @@ from . import discovery, sandbox, state
 from .diff_filter import SECRET, filter_diff
 from .prompts import build_prompt, clip, has_high_objection, parse_verdict
 from .runners import RUNNERS
+from .runners.base import kill_children_on_exit
 
 
 def build_instructions(settings: dict | None = None) -> str:
@@ -214,6 +215,7 @@ async def debate_code(
 
 
 def main() -> None:
+    kill_children_on_exit()  # before any partner starts: children inherit the job
     mcp.run()
 
 

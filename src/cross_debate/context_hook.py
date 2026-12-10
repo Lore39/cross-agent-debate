@@ -11,7 +11,9 @@ import os
 import sys
 from pathlib import Path
 
-from .state import LOG_FILE
+# Standard library only, run as a plain script: right after an install the plugin's environment
+# does not exist yet, so importing the package would fail in the first session.
+LOG_FILE = ".cross-debate/debates.md"  # same as state.LOG_FILE (a test checks it)
 
 MAX_CHARS = 6_000  # the newest few rounds; older ones stay in the file
 

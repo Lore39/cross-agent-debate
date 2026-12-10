@@ -1,3 +1,7 @@
+import os
+import stat
+import time
+
 import pytest
 
 from cross_debate import sandbox
@@ -100,3 +104,32 @@ def test_links_from_a_subfolder_project_point_at_the_real_repo(tmp_path):
         text = f"[r](file:///{(cwd.parent / 'app.py').as_posix()}) {cwd / 'mod.py'}"
         out = to_real(text)
     assert f"file:///{(root / 'app.py').as_posix()}" in out and str(root / "pkg" / "mod.py") in out
+
+
+def test_secret_files_not_ignored_by_git_stay_out_of_the_copy(tmp_path):
+    root = make_repo(tmp_path / "repo")
+    (root / "config").mkdir()
+    (root / "config" / "server.KEY").write_text("k\n", "utf-8")  # not in .gitignore
+    (root / ".env.local").write_text("TOKEN=1\n", "utf-8")
+    with partner_copy(root) as (cwd, changes, _):
+        assert not (cwd / "config" / "server.KEY").exists() and not (cwd / ".env.local").exists()
+        assert (cwd / "app.py").exists()
+
+
+def test_old_abandoned_copies_are_swept_and_ours_is_deleted(tmp_path, monkeypatch):
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr(sandbox.tempfile, "tempdir", str(temp))
+    old, fresh = temp / "cross-debate-old", temp / "cross-debate-fresh"
+    for d in (old, fresh):
+        (d / "project").mkdir(parents=True)
+        locked = d / "project" / "obj"
+        locked.write_text("x", "utf-8")
+        os.chmod(locked, stat.S_IREAD)  # like git objects on Windows
+    os.utime(old, (time.time() - 2 * sandbox.STALE_SECONDS,) * 2)
+    plain = tmp_path / "plain"  # not a git repo: its copy has a read-only .git of its own
+    plain.mkdir()
+    (plain / "a.py").write_text("x\n", "utf-8")
+    with partner_copy(plain):
+        pass
+    assert sorted(p.name for p in temp.iterdir()) == ["cross-debate-fresh"]
