@@ -1,5 +1,9 @@
 # cross-agent-debate
 
+[![tests](https://github.com/Lore39/cross-agent-debate/actions/workflows/tests.yml/badge.svg)](https://github.com/Lore39/cross-agent-debate/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6e7781?style=flat)](../../LICENSE)
+
 [English](../../README.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [中文](README.zh.md)
 
 Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **über deine Pläne debattieren und deinen Code gegenseitig prüfen**. Du arbeitest in der App deiner Wahl (Claude Code Desktop oder Antigravity); der andere Agent prüft die Arbeit mit all seinen Werkzeugen in einer Wegwerfkopie des Projekts, widerspricht, und du bekommst im Chat eine kompakte Urteilskarte.
@@ -10,14 +14,23 @@ Lass die KI-Coding-Agenten, die schon auf deinem Rechner installiert sind, **üb
 - **Symmetrisch**: in Claude Code ist Antigravity der Partner; in Antigravity ist es Claude Code. Weitere Agenten (Codex, ...) kommen in die Runner-Registry.
 - **Jede Sprache**: Befehle sind englisch, Debatte und Urteil kommen in deiner Sprache.
 
+## Beispiel
+
+Ein echtes Zwei-Runden-Code-Review auf diesem Repository ([`361fac3`](https://github.com/Lore39/cross-agent-debate/commit/361fac3)): Antigravity findet einen macOS-Symlink-Bug in `relink()`, führt `pytest` in seiner Wegwerfkopie aus und schickt ein nicht angewendetes `partner_patch` zurück. Claude übernimmt die Sortierung, behält die Windows-Pfadbehandlung bei und schließt mit der Urteilskarte.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/session-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/session-light.png">
+  <img alt="Claude-Code-Sitzung mit /debate-review auf src/cross_debate/sandbox.py, CHALLENGE und partner_patch von Antigravity sowie abschließender APPROVE-Urteilskarte" src="../assets/session-light.png" width="100%">
+</picture>
+
 ## So funktioniert es
 
-```
- du ──► Orchestrator-App (Claude Code oder Antigravity)
-          │  Plugin-Skill + lokaler MCP-Server "debate" (Python, stdio)
-          ▼
-       Partner-CLI, volle Werkzeuge, in einem Wegwerf-git-worktree des Projekts
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/architecture-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/architecture-light.png">
+  <img alt="Schema der beiden Debatten-Tore, des lokalen MCP-Servers, des Wegwerf-git-worktrees für die Partner-CLI und des gemeinsamen Verlaufs .cross-debate/debates.md" src="../assets/architecture-light.png" width="100%">
+</picture>
 
 Zwei Tore pro Aufgabe, damit Debatten wenig kosten:
 
@@ -42,14 +55,14 @@ Jede Debatte hat eine `debate_id`, so weiß Runde 2 genau, was in Runde 1 gesagt
 
 **Claude Code** (Code-Tab in Desktop oder CLI):
 
-```
+```text
 /plugin marketplace add Lore39/cross-agent-debate
 /plugin install cross-agent-debate@cross-agent-debate
 ```
 
 **Antigravity** (App, IDE und CLI teilen sich das Plugin):
 
-```
+```bash
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
@@ -76,6 +89,14 @@ Einstellungen liegen in `~/.cross-debate/config.json` (mit `CROSS_DEBATE_HOME` v
 
 **Modell des Partners**: Der Partner nutzt das Standardmodell seiner CLI. Für `agy` einmal mit `/model` oder `/config` in `agy` setzen; für Claude Code mit `/model`.
 
+## Sicherheit
+
+- **Partner in einer Wegwerfkopie**: Der Partner läuft mit allen Berechtigungen (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`), damit er Tests ausführen, im Web nachsehen und Korrekturen ausprobieren kann. Er arbeitet in einem temporären git worktree aus einem Schnappschuss deines Arbeitsverzeichnisses (inklusive nicht committeter und nicht getrackter Dateien, `.gitignore` wird beachtet), deine Dateien, der Index und die Branches bleiben also unberührt; seine Änderungen kommen als `partner_patch` zurück. Das ist keine Sicherheits-Sandbox: Der Partner kann weiterhin außerhalb dieses Ordners handeln (andere Dateien, Netzwerk, `git push`), nur der Prompt verbietet es ihm. Denk daran, wenn du nicht vertrauenswürdige Diffs prüfen lässt.
+- **Keine Schleifen**: Der Partner läuft mit `CROSS_DEBATE_ACTIVE=1`, und der Server lehnt jede Debatte ab, wenn diese Variable gesetzt ist.
+- **Keine Geheimnisse in Diffs**: `.env*`, `*.pem`, `*.key`, SSH-Schlüssel und ähnliche Dateien werden vor dem Senden an den Partner aus dem Diff entfernt.
+- **Timeout**: Der Partner wird nach `timeout_seconds` (Standard 300) gestoppt.
+- **Erkennung**: prüft nur den `PATH` und die Standard-Installationsordner jeder CLI, nie deine persönlichen Ordner.
+
 ## MCP-Tools
 
 | Tool | Parameter | Zweck |
@@ -84,14 +105,6 @@ Einstellungen liegen in `~/.cross-debate/config.json` (mit `CROSS_DEBATE_HOME` v
 | `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Sitzungseinstellungen, optional als Standard gespeichert. |
 | `debate_plan` | `proposal, project_dir, files, context, debate_id` | Plan-Debatte, eine Runde pro Aufruf. |
 | `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Code-Review des gefilterten Diffs. |
-
-## Sicherheit
-
-- **Partner in einer Wegwerfkopie**: Der Partner läuft mit allen Berechtigungen (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`), damit er Tests ausführen, im Web nachsehen und Korrekturen ausprobieren kann. Er arbeitet in einem temporären git worktree aus einem Schnappschuss deines Arbeitsverzeichnisses (inklusive nicht committeter und nicht getrackter Dateien, `.gitignore` wird beachtet), deine Dateien, der Index und die Branches bleiben also unberührt; seine Änderungen kommen als `partner_patch` zurück. Das ist keine Sicherheits-Sandbox: Der Partner kann weiterhin außerhalb dieses Ordners handeln (andere Dateien, Netzwerk, `git push`), nur der Prompt verbietet es ihm. Denk daran, wenn du nicht vertrauenswürdige Diffs prüfen lässt.
-- **Keine Schleifen**: Der Partner läuft mit `CROSS_DEBATE_ACTIVE=1`, und der Server lehnt jede Debatte ab, wenn diese Variable gesetzt ist.
-- **Keine Geheimnisse in Diffs**: `.env*`, `*.pem`, `*.key`, SSH-Schlüssel und ähnliche Dateien werden vor dem Senden an den Partner aus dem Diff entfernt.
-- **Timeout**: Der Partner wird nach `timeout_seconds` (Standard 300) gestoppt.
-- **Erkennung**: prüft nur den `PATH` und die Standard-Installationsordner jeder CLI, nie deine persönlichen Ordner.
 
 ## Plattformhinweise
 
@@ -108,7 +121,7 @@ Lege `src/cross_debate/runners/<agent>_runner.py` mit einer `BaseRunner`-Unterkl
 
 ## Entwicklung
 
-```
+```bash
 uv run pytest
 ```
 
