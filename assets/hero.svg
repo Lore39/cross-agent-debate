@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Two AI agents debate a plan: the orchestrator proposes, the partner challenges, and they agree on a verdict">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#1c2747"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#ffffff" opacity="0.06"/>
+    </pattern>
+    <marker id="headOrange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#fb923c"/>
+    </marker>
+    <marker id="headBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#60a5fa"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .name { font-size: 24px; font-weight: 700; fill: #f8fafc; }
+    .role { font-size: 15px; fill: #94a3b8; }
+    .tag { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; }
+    .say { font-size: 17px; fill: #e2e8f0; }
+    .flow { font-size: 13px; fill: #94a3b8; }
+    .glyph { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 700; fill: #ffffff; }
+  </style>
+
+  <rect width="1280" height="420" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="420" rx="28" fill="url(#dots)"/>
+
+  <!-- Orchestrator -->
+  <circle cx="122" cy="92" r="34" fill="url(#orange)"/>
+  <text x="122" y="100" text-anchor="middle" class="glyph">&gt;_</text>
+  <text x="172" y="86" class="name">Orchestrator</text>
+  <text x="172" y="110" class="role">the app you work in</text>
+
+  <rect x="80" y="150" width="470" height="110" rx="18" fill="#f97316" fill-opacity="0.12" stroke="#fb923c" stroke-opacity="0.7" stroke-width="1.5"/>
+  <rect x="104" y="168" width="58" height="22" rx="11" fill="#fb923c"/>
+  <text x="133" y="183" text-anchor="middle" class="tag" fill="#1f1300">PLAN</text>
+  <text x="104" y="218" class="say">Add sign-in with OAuth and keep the</text>
+  <text x="104" y="242" class="say">tokens in the system keychain.</text>
+
+  <!-- Partner -->
+  <circle cx="1158" cy="92" r="34" fill="url(#blue)"/>
+  <text x="1158" y="100" text-anchor="middle" class="glyph">&gt;_</text>
+  <text x="1108" y="86" text-anchor="end" class="name">Partner</text>
+  <text x="1108" y="110" text-anchor="end" class="role">full tools, in a disposable copy</text>
+
+  <rect x="730" y="150" width="470" height="110" rx="18" fill="#3b82f6" fill-opacity="0.12" stroke="#60a5fa" stroke-opacity="0.7" stroke-width="1.5"/>
+  <rect x="754" y="168" width="106" height="22" rx="11" fill="#60a5fa"/>
+  <text x="807" y="183" text-anchor="middle" class="tag" fill="#04122b">CHALLENGE</text>
+  <text x="754" y="218" class="say">Tokens expire after an hour: add a</text>
+  <text x="754" y="242" class="say">refresh step, or users get logged out.</text>
+
+  <!-- Exchange -->
+  <path d="M562 186 C 610 170, 670 170, 718 186" fill="none" stroke="#fb923c" stroke-width="2.5" marker-end="url(#headOrange)"/>
+  <text x="640" y="162" text-anchor="middle" class="flow">proposal</text>
+  <path d="M718 226 C 670 242, 610 242, 562 226" fill="none" stroke="#60a5fa" stroke-width="2.5" marker-end="url(#headBlue)"/>
+  <text x="640" y="262" text-anchor="middle" class="flow">objections</text>
+
+  <!-- Verdict -->
+  <path d="M315 262 C 315 300, 400 330, 440 336" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="5 6"/>
+  <path d="M965 262 C 965 300, 880 330, 840 336" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="5 6"/>
+  <g filter="url(#shadow)">
+    <rect x="440" y="296" width="400" height="92" rx="18" fill="#f8fafc"/>
+  </g>
+  <circle cx="482" cy="342" r="20" fill="#16a34a"/>
+  <path d="M472 342 l7 7 l13 -14" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="516" y="334" font-size="20" font-weight="700" fill="#0f172a">Verdict: APPROVE</text>
+  <text x="516" y="360" font-size="15" fill="#475569">round 2/2 · 1 clash point settled</text>
+</svg>
