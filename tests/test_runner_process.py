@@ -21,7 +21,9 @@ def wrapper(folder, python_code):
         path.write_text(f'@echo off\r\n"{sys.executable}" "{child}" %*\r\n')
     else:
         path = folder / "cli.sh"
-        path.write_text(f'#!/bin/sh\n"{sys.executable}" "{child}" "$@"\necho done\n')  # echo: sh must not exec the child
+        # The exit line keeps sh from exec-ing the child (so it stays a grandchild, as under an npm shim)
+        # and passes on the child's exit code; nothing else may be printed, or it would join the answer.
+        path.write_text(f'#!/bin/sh\n"{sys.executable}" "{child}" "$@"\nexit $?\n')
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
     return str(path)
 
