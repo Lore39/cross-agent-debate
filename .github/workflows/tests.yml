@@ -1,9 +1,11 @@
-# The test suite on the three systems: the partner copy, the hook and process handling differ between them.
+# The test suite on Linux and Windows: the partner copy, the hook and process handling differ between them.
+# macOS is tested by hand: hosted macOS runners were often unavailable for this repository.
 # No real AI CLI runs here (no login): tests use local fake partners.
 name: tests
 
 on:
   push:
+    branches: [master]  # other branches are tested through their pull request, so each push runs once
   pull_request:
 
 jobs:
@@ -11,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.13"]
         include:
           - os: ubuntu-latest
