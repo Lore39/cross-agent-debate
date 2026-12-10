@@ -32,10 +32,10 @@ Chaque débat a un `debate_id`, donc le tour 2 sait exactement ce qui a été di
 
 ## Prérequis
 
-- [uv](https://docs.astral.sh/uv/) (lance le serveur MCP Python ; uv télécharge Python 3.10+ si besoin).
+- [uv](https://docs.astral.sh/uv/) (lance le serveur MCP Python ; uv télécharge Python 3.10+ si besoin). Il doit être dans le `PATH` que voient vos apps : sur macOS, les apps ouvertes depuis le Dock le prennent dans votre shell de connexion, donc vérifiez que `uv --version` fonctionne dans un nouveau terminal, puis redémarrez l'app. Sinon le serveur `debate` ne se connecte pas, sans autre message.
 - Au moins **deux** de ces CLI installées et connectées :
   - Claude Code : `claude` ([installation](https://docs.claude.com/en/docs/claude-code/setup))
-  - Antigravity CLI : `agy` (fournie avec Antigravity)
+  - Antigravity CLI : `agy` (fournie avec Antigravity sous Windows ; sur macOS, à installer à part : [installation](https://antigravity.google/docs/cli/install))
 - `git` (obligatoire : le partenaire travaille dans une copie git du projet).
 
 ## Installation
@@ -53,6 +53,8 @@ Chaque débat a un `debate_id`, donc le tour 2 sait exactement ce qui a été di
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
+
+Installez depuis un clone propre : sur macOS et Linux, `agy plugin install` refuse un dossier qui contient un `.venv` (créé par `uv run`, par exemple par les tests), à cause des liens symboliques qu'il contient. Supprimez d'abord `.venv`.
 
 Installez-le dans les deux apps pour débattre depuis l'une ou l'autre. Redémarrez ensuite l'app et lancez `/debate setup`.
 
@@ -95,7 +97,7 @@ Les réglages sont enregistrés dans `~/.cross-debate/config.json` (définissez 
 
 - Windows, macOS et Linux. Les prompts passent toujours par stdin, jamais par la ligne de commande : les limites de longueur et d'échappement de PowerShell/cmd ne s'appliquent pas. Les `.exe` comme les wrappers npm `.cmd`/`.bat` sont détectés.
 - `agy -p` ne lit pas stdin ; le runner utilise donc `agy --input-format stream-json --output-format stream-json`.
-- Testé sur Windows 11 avec Claude Code et Antigravity, dans les deux sens. macOS et Linux ne sont pas encore testés. Là-bas, si l'app est fermée brutalement en plein débat, le partenaire peut continuer jusqu'à son timeout : le job object de Windows qui l'arrête n'y a pas encore d'équivalent.
+- Testé sur Windows 11 et sur macOS (Apple Silicon) avec Claude Code et Antigravity, dans les deux sens. Linux n'est pas encore testé. Sur macOS et Linux, si l'app est fermée brutalement en plein débat, le partenaire peut continuer jusqu'à son timeout : le job object de Windows qui l'arrête n'y a pas encore d'équivalent.
 - Les autres agents (Codex, Gemini CLI, ...) ne sont pas encore pris en charge ni testés. Pour en ajouter un, voir plus bas : les issues et pull requests avec des résultats de tests sont les bienvenues.
 - Les sous-modules git ne sont pas copiés : dans la copie du partenaire leurs dossiers sont vides, il ne peut donc pas relire le code qu'ils contiennent.
 - `tools/watch_partner.ps1` (Windows) et `tools/watch_partner.py` (macOS, Linux) affichent en direct les processus d'un débat, pour vérifier que fermer l'app arrête aussi le partenaire.

@@ -32,10 +32,10 @@ Each debate has a `debate_id`, so round 2 knows exactly what round 1 said.
 
 ## Requirements
 
-- [uv](https://docs.astral.sh/uv/) (runs the Python MCP server; Python 3.10+ is fetched by uv if needed).
+- [uv](https://docs.astral.sh/uv/) (runs the Python MCP server; Python 3.10+ is fetched by uv if needed). It must be on the `PATH` your apps see: on macOS, apps opened from the Dock take it from your login shell, so check that `uv --version` works in a new terminal, then restart the app. Otherwise the `debate` server fails to connect, with no other message.
 - At least **two** of these CLIs installed and logged in:
   - Claude Code: `claude` ([install](https://docs.claude.com/en/docs/claude-code/setup))
-  - Antigravity CLI: `agy` (comes with Antigravity)
+  - Antigravity CLI: `agy` (comes with Antigravity on Windows; on macOS install it separately: [install](https://antigravity.google/docs/cli/install))
 - `git` (required: the partner works in a git copy of the project).
 
 ## Install
@@ -53,6 +53,8 @@ Each debate has a `debate_id`, so round 2 knows exactly what round 1 said.
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
+
+Install from a clean clone: on macOS and Linux, `agy plugin install` refuses a folder that holds a `.venv` (made by `uv run`, for example by the tests), because of the symlinks inside it. Delete `.venv` first.
 
 Install it in both apps if you want to debate from either side. Then restart the app and run `/debate setup`.
 
@@ -95,7 +97,7 @@ Settings are saved in `~/.cross-debate/config.json` (set `CROSS_DEBATE_HOME` to 
 
 - Windows, macOS and Linux. Prompts always go through stdin, never the command line, so length and quoting limits of PowerShell/cmd do not apply. Both `.exe` and npm `.cmd`/`.bat` wrappers are found.
 - `agy -p` cannot read stdin, so the runner uses `agy --input-format stream-json --output-format stream-json`.
-- Tested on Windows 11 with Claude Code and Antigravity, in both directions. macOS and Linux are not tested yet. There, if the app is killed in the middle of a debate, the partner may keep running until its timeout: the Windows job object that stops it has no equivalent there yet.
+- Tested on Windows 11 and on macOS (Apple Silicon) with Claude Code and Antigravity, in both directions. Linux is not tested yet. On macOS and Linux, if the app is killed in the middle of a debate, the partner may keep running until its timeout: the Windows job object that stops it has no equivalent there yet.
 - Other agents (Codex, Gemini CLI, ...) are not supported or tested yet. To add one, see below: issues and pull requests with test results are welcome.
 - Git submodules are not copied: in the partner's copy their folders are empty, so it cannot review code inside them.
 - `tools/watch_partner.ps1` (Windows) and `tools/watch_partner.py` (macOS, Linux) show the processes of a running debate live, to check that closing the app also stops the partner.
