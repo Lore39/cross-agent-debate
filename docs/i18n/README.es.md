@@ -43,14 +43,14 @@ Cada debate tiene un `debate_id`, así la ronda 2 sabe exactamente qué se dijo 
 **Claude Code** (pestaña Code de Desktop o CLI):
 
 ```
-/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin marketplace add Lore39/cross-agent-debate
 /plugin install cross-agent-debate@cross-agent-debate
 ```
 
 **Antigravity** (App, IDE y CLI comparten el plugin):
 
 ```
-git clone https://github.com/<your-github-user>/cross-agent-debate
+git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
 

@@ -43,14 +43,14 @@ Each debate has a `debate_id`, so round 2 knows exactly what round 1 said.
 **Claude Code** (Desktop Code tab or CLI):
 
 ```
-/plugin marketplace add <your-github-user>/cross-agent-debate
+/plugin marketplace add Lore39/cross-agent-debate
 /plugin install cross-agent-debate@cross-agent-debate
 ```
 
 **Antigravity** (App, IDE and CLI share the plugin):
 
 ```
-git clone https://github.com/<your-github-user>/cross-agent-debate
+git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
 
