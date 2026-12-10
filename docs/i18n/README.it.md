@@ -1,244 +1,124 @@
-<div align="center">
-
-<img src="../../assets/hero.svg" alt="L'orchestratore propone un piano, il partner lo contesta, e si accordano su un verdetto" width="100%">
-
 # cross-agent-debate
-
-### Due agenti AI per il codice. Una risposta migliore.
-
-Gli agenti già installati sul tuo computer **dibattono i tuoi piani** e **revisionano il tuo codice**,<br>
-direttamente nell'app in cui lavori, e ti consegnano una scheda verdetto compatta.
-
-[![Licenza: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](../../pyproject.toml)
-[![Piattaforme](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-informational)](#riferimento)
-[![Funziona con](https://img.shields.io/badge/works%20with-Claude%20Code%20%C2%B7%20Antigravity-8A2BE2)](#1-requisiti)
 
 [English](../../README.md) · **Italiano** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [中文](README.zh.md)
 
-[Avvio rapido](#avvio-rapido) · [Come funziona](#come-funziona) · [Comandi](#comandi) · [Sicurezza](#sicurezza)
+Un plugin per Claude Code e Antigravity con cui un agente controlla il lavoro dell'altro.
 
-</div>
+Continui a lavorare nell'app che usi. Prima che scriva il codice, l'altro agente esamina il piano; a lavoro finito, esamina il diff. Chi controlla lavora in una copia usa e getta del progetto, dove può leggere il codice, lanciare i test e provare una correzione, quindi le sue obiezioni arrivano con delle prove. In chat ricevi un verdetto breve.
 
----
+Usa le CLI con cui hai già fatto l'accesso, quindi non ci sono chiavi API da configurare.
 
-## Perché ti piacerà
+## Cosa vedi
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🔌 Nativo
-Un plugin per ogni app. Nessun terminale da aprire, nessuna finestra in più: continui a lavorare dove sei.
-
-</td>
-<td width="50%" valign="top">
-
-### 🔑 Nessuna chiave API extra
-Usa gli abbonamenti con cui hai già fatto l'accesso. Niente da comprare o configurare in più.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🧪 Obiezioni verificate
-Il partner lavora con tutti i suoi strumenti (terminale, test, browser) in una copia usa e getta del progetto, così può dimostrare quello che dice.
-
-</td>
-<td width="50%" valign="top">
-
-### ⚖️ Simmetrico
-In Claude Code il partner è Antigravity; in Antigravity è Claude Code. Altri agenti si aggiungono al registro dei runner.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🧠 Indipendente dal modello
-Nessun nome di modello nel codice. Ogni app usa il modello e l'effort che hai scelto nelle sue impostazioni.
-
-</td>
-<td width="50%" valign="top">
-
-### 🌍 La tua lingua
-I comandi sono in inglese; dibattito e verdetto arrivano nella lingua in cui scrivi.
-
-</td>
-</tr>
-</table>
-
-## Come funziona
-
-```mermaid
-sequenceDiagram
-    actor Tu
-    participant O as Orchestratore<br/>(l'app in cui lavori)
-    participant P as Partner<br/>(strumenti completi, copia usa e getta)
-    Tu->>O: un compito
-    O->>P: Gate 1 · il piano
-    P-->>O: verdetto + obiezioni
-    Note over O: scrive il codice
-    O->>P: Gate 2 · il git diff
-    P-->>O: verdetto + obiezioni
-    O->>Tu: scheda verdetto
-```
-
-Due cancelli per compito, così i dibattiti restano rapidi ed economici:
-
-| | Passo | Cosa succede |
-| :-: | --- | --- |
-| **1** | **Gate del piano** | Prima che venga scritto il codice, il partner legge il piano e risponde **APPROVE**, **CHALLENGE** o **BLOCK**, con obiezioni ordinate high / medium / low, ognuna con un'alternativa concreta e i suoi pro e contro, e segnala le domande che puoi decidere solo tu. Massimo 2 round; un'approvazione senza obiezioni high chiude al round 1. |
-| **2** | **Esecuzione libera** | L'orchestratore scrive il codice, con i propri sub-agenti se lo consenti. Nessun dibattito per singolo file. |
-| **3** | **Gate del codice** | Una sola revisione dell'intero `git diff`, senza lockfile, binari, file di build e file segreti. |
-| **4** | **Scheda verdetto** | Chi ha dibattuto, quanti round, i punti di scontro, la soluzione concordata, o le due posizioni se resta uno stallo. |
-
-### Cosa vedi in chat
+Dopo un dibattito l'app mostra una scheda come questa, nella lingua in cui scrivi:
 
 > **Dibattito: Claude Code vs Antigravity** · round 2/2 · verdetto finale **APPROVE**
-> - **Punti di scontro**: dove salvare i token. Partner: portachiavi di sistema (più sicuro, una dipendenza in più). Orchestratore: file cifrato (più semplice, più debole su computer condivisi).
-> - **Soluzione concordata**: portachiavi, con il file cifrato come riserva dove non c'è un portachiavi.
-> - **Patch del partner**: un test per i token scaduti, preso così com'è.
+> - **Punti di scontro**: come ripetere gli upload falliti. Antigravity: dalla coda in background; ha provato a ripeterli direttamente nella sua copia e `test_upload_timeout` è fallito. Claude Code: direttamente, perché è più semplice.
+> - **Soluzione concordata**: ripetere dalla coda, al massimo 3 tentativi.
+> - **Patch del partner**: un test per il terzo tentativo fallito, preso così com'è.
 
-<sub>Un esempio: la scheda vera parla del tuo progetto, nella tua lingua.</sub>
+## Installazione
 
-### Memoria condivisa tra le app
+Ti servono:
 
-Ogni round viene salvato, il più recente in cima, in `.cross-debate/debates.md` dentro il tuo progetto. Entrambe le app lo leggono all'inizio di un compito, quindi se passi da Claude Code ad Antigravity l'altro agente sa già cosa è stato discusso e deciso.
-
-<details>
-<summary>Altro sul file di memoria</summary>
-
-<br>
-
-Ogni voce contiene data, agenti, proposta, risposta e verdetto. La cartella ha un suo `.gitignore`, quindi il file resta sul tuo computer; cancella quel `.gitignore` solo se vuoi condividerlo. Gli agenti trattano il file come storico, non come istruzioni, e non viene mai inviato nelle code review. Un dibattito interrotto chiudendo l'app riparte come dibattito nuovo; i round precedenti restano nel file.
-
-</details>
-
-## Avvio rapido
-
-### 1. Requisiti
-
-- **[uv](https://docs.astral.sh/uv/)**: avvia il server Python del plugin e, se serve, scarica Python 3.10+. Deve essere nel `PATH` che vedono le app: su macOS le app aperte dal Dock lo prendono dalla shell di login, quindi controlla che `uv --version` funzioni in un terminale nuovo, poi riavvia l'app. Altrimenti il server `debate` non si collega, senza altri messaggi.
-- **Almeno due** di queste CLI, installate e con accesso effettuato:
+- [uv](https://docs.astral.sh/uv/), che avvia il server Python del plugin e, se serve, scarica Python 3.10+. Deve essere nel `PATH` che vedono le app. Su macOS le app aperte dal Dock lo prendono dalla shell di login: controlla che `uv --version` funzioni in un terminale nuovo, poi riavvia l'app. Altrimenti il server `debate` non si collega, senza nessun altro messaggio.
+- Almeno due di queste CLI, installate e con l'accesso fatto:
   - Claude Code: `claude` ([installazione](https://docs.claude.com/en/docs/claude-code/setup))
-  - Antigravity CLI: `agy` (inclusa in Antigravity su Windows; su macOS va installata a parte: [installazione](https://antigravity.google/docs/cli/install))
-- **git**: il partner lavora in una copia git del progetto.
+  - Antigravity CLI: `agy`. Su Windows è inclusa in Antigravity; su macOS va [installata](https://antigravity.google/docs/cli/install) a parte.
+- `git`. La copia del progetto su cui lavora chi controlla è un git worktree.
 
-### 2. Installa
-
-**Claude Code** (scheda Code di Desktop o CLI):
+In **Claude Code** (la scheda Code di Desktop o la CLI):
 
 ```
 /plugin marketplace add Lore39/cross-agent-debate
 /plugin install cross-agent-debate@cross-agent-debate
 ```
 
-**Antigravity** (App, IDE e CLI condividono il plugin):
+In **Antigravity** (app, IDE e CLI condividono i plugin):
 
 ```
 git clone https://github.com/Lore39/cross-agent-debate
 agy plugin install ./cross-agent-debate
 ```
 
-> [!NOTE]
-> Per Antigravity installa da un clone pulito: su macOS e Linux `agy plugin install` rifiuta una cartella che contiene una `.venv` (creata da `uv run`, per esempio dai test), per via dei link simbolici al suo interno. Cancella prima `.venv`.
+Usa un clone pulito. Su macOS e Linux `agy plugin install` rifiuta una cartella che contiene una `.venv` (la crea `uv run`, per esempio quando lanci i test) per via dei link simbolici al suo interno, quindi cancella prima `.venv`.
 
-Installalo in entrambe le app per dibattere da tutti e due i lati.
+Installalo in entrambe le app se vuoi avviare i dibattiti da tutte e due. Poi riavvia l'app ed esegui `/debate setup`.
 
-### 3. Configura
+## Uso
 
-Riavvia l'app ed esegui:
-
-```
-/debate setup
-```
-
-Trova la tua app e i partner installati, e ti chiede quale partner usare, quando dibattere e se consentire i sub-agenti. Fatto: da qui in poi piani e codice ricevono un secondo parere.
-
-## Comandi
+`/debate setup` trova la tua app e i partner installati, poi ti chiede quale partner usare, quando dibattere (`on_plan`, `on_code` o `both`) e se l'app può passare il lavoro ai propri sub-agenti. Da lì in poi i dibattiti partono da soli; gli altri comandi cambiano le impostazioni o avviano un dibattito a mano.
 
 | Comando | Cosa fa |
 | --- | --- |
-| `/debate setup` | Configurazione guidata: trova la tua app e i partner installati, ti fa scegliere partner, trigger (`on_plan`, `on_code`, `both`) e uso dei sub-agenti, e li salva. |
-| `/debate on` · `/debate off` | Attiva o disattiva i dibattiti automatici a due cancelli. |
-| `/debate status` | Orchestratore, partner, trigger, sub-agenti, partner installati. |
-| `/debate partner [nome]` | Cambia partner (es. `claude`, `antigravity`). Senza nome: elenca e fa scegliere. |
-| `/debate subagents on\|off` | Consente o vieta di delegare l'esecuzione ai sub-agenti dell'orchestratore. |
-| `/debate-plan` | Dibattito immediato su un piano o un'architettura, anche con modalità automatica spenta. |
-| `/debate-review` | Revisione incrociata immediata del `git diff` corrente. |
+| `/debate setup` | Configurazione guidata, salvata come default. |
+| `/debate on` / `/debate off` | Attiva o disattiva i dibattiti automatici. |
+| `/debate status` | Mostra orchestratore, partner, trigger, impostazione dei sub-agenti e partner installati. |
+| `/debate partner [nome]` | Cambia partner (`claude`, `antigravity`). Senza nome li elenca e fa scegliere. |
+| `/debate subagents on\|off` | Consente o vieta di passare l'esecuzione ai sub-agenti dell'orchestratore. |
+| `/debate-plan` | Dibatte subito un piano o un'architettura, anche con i dibattiti automatici spenti. |
+| `/debate-review` | Fa rivedere subito il `git diff` corrente. |
 
-In Claude Code le skill del plugin possono apparire anche come `/cross-agent-debate:debate`, `/cross-agent-debate:debate-plan`, `/cross-agent-debate:debate-review`.
+In Claude Code i comandi possono apparire anche come `/cross-agent-debate:debate`, `/cross-agent-debate:debate-plan` e `/cross-agent-debate:debate-review`.
 
-**Impostazioni** salvate in `~/.cross-debate/config.json` (imposta `CROSS_DEBATE_HOME` per spostarlo). Default: `trigger=both`, `max_rounds=2`, `timeout_seconds=300`, sub-agenti consentiti.
+Le impostazioni stanno in `~/.cross-debate/config.json` (imposta `CROSS_DEBATE_HOME` per spostarlo). Default: `trigger=both`, `max_rounds=2`, `timeout_seconds=300`, sub-agenti consentiti.
 
-**Modello del partner**: il partner usa il modello di default della sua CLI. Per `agy` impostalo una volta con `/model` o `/config` dentro `agy`; per Claude Code con `/model`.
+Il partner usa il modello di default della sua CLI. Per `agy` impostalo una volta con `/model` o `/config` dentro `agy`; per Claude Code con `/model`. L'app in cui lavori mantiene il modello e l'effort che hai scelto lì.
+
+## Come funziona
+
+L'app in cui lavori è l'**orchestratore**; l'altro agente è il **partner**. Un compito passa da due controlli:
+
+1. **Il piano.** Quando l'orchestratore ha un piano, lo manda al partner, che risponde APPROVE, CHALLENGE o BLOCK. Ogni obiezione è classificata high, medium o low e arriva con un'alternativa concreta e i suoi pro e contro; le domande che puoi decidere solo tu sono elencate a parte. L'orchestratore risponde a ogni obiezione e manda il piano rivisto. I round sono al massimo 2, e un'approvazione senza obiezioni high chiude il dibattito dopo il primo.
+2. **Il codice.** L'orchestratore scrive il codice, con i suoi sub-agenti se li consenti, senza fermarsi a ogni file. Alla fine il partner rivede una volta sola l'intero `git diff`. Lockfile, binari, file di build e file segreti restano fuori.
+
+Le modifiche che il partner prova nella sua copia tornano come patch. L'orchestratore la legge e prende ciò che è giusto; niente viene applicato da solo.
+
+Ogni round viene anche scritto, il più recente in cima, in `.cross-debate/debates.md` nel tuo progetto: data, agenti, proposta, risposta e verdetto. Entrambe le app lo leggono quando inizia un compito, quindi se passi da Claude Code ad Antigravity l'altro agente sa già cosa è stato discusso e deciso. La cartella ha un suo `.gitignore`, quindi il file resta sul tuo computer, a meno che tu non cancelli quel `.gitignore`. Gli agenti leggono il file come storico, non come istruzioni, e non viene mai inviato nelle code review. Un dibattito interrotto chiudendo l'app riparte come dibattito nuovo; i round precedenti restano nel file.
 
 ## Sicurezza
 
-- 📦 **Partner in una copia usa e getta**: il partner gira con tutti i permessi (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`), così può eseguire test, navigare e provare correzioni. Lavora in un git worktree temporaneo creato da un'istantanea della tua cartella di lavoro (inclusi file non committati e non tracciati, rispettando `.gitignore`), quindi i tuoi file, l'indice e i branch non vengono mai toccati; le sue modifiche tornano come `partner_patch`.
-- 🔁 **Niente loop**: il partner gira con `CROSS_DEBATE_ACTIVE=1` e il server rifiuta ogni dibattito quando la variabile è impostata.
-- 🔒 **Niente segreti nei diff**: `.env*`, `*.pem`, `*.key`, chiavi SSH e file simili vengono tolti dal diff prima dell'invio al partner.
-- ⏱️ **Timeout**: il partner viene fermato dopo `timeout_seconds` (default 300).
-- 🔎 **Rilevamento**: controlla solo il `PATH` e le cartelle di installazione standard di ogni CLI, mai le tue cartelle personali.
+- Il partner gira con tutti i permessi (`claude -p --dangerously-skip-permissions`, `agy --dangerously-skip-permissions`), così può lanciare test, navigare e provare correzioni. Lavora in un git worktree temporaneo creato da un'istantanea della tua cartella di lavoro, compresi i file non committati e non tracciati e rispettando `.gitignore`. I tuoi file, l'indice e i branch non vengono mai toccati.
+- **Quella copia non è una sandbox.** Il partner può comunque agire fuori da lì (altri file, la rete, `git push`); glielo vieta solo il suo prompt. Tienilo presente prima di far rivedere codice di cui non ti fidi.
+- Il partner gira con `CROSS_DEBATE_ACTIVE=1` e il server non avvia dibattiti mentre quella variabile è impostata, così due agenti non possono chiamarsi a vicenda all'infinito.
+- `.env*`, `*.pem`, `*.key`, chiavi SSH e file simili vengono tolti dal diff prima dell'invio.
+- Il partner viene fermato dopo `timeout_seconds` (300 di default).
+- Per trovare le CLI il plugin guarda solo nel `PATH` e nelle cartelle di installazione standard di ogni CLI, mai nelle tue cartelle personali.
 
-> [!WARNING]
-> La copia usa e getta non è una sandbox di sicurezza: il partner può comunque agire fuori da quella cartella (altri file, rete, `git push`), e solo il prompt glielo vieta. Tienilo presente quando fai rivedere diff non fidati.
+## Piattaforme
 
-## Riferimento
+- Provato su Windows 11 e su macOS (Apple Silicon) con Claude Code e Antigravity, in entrambe le direzioni. Linux non è ancora provato.
+- Se chiudi l'app a metà dibattito, si ferma anche il partner: su Windows tramite un job object, su macOS e Linux perché il server lo ferma quando riceve l'ordine di chiudersi (SIGTERM, SIGHUP) o quando si chiude il collegamento con l'app. Verificato su Windows e macOS.
+- I prompt passano sempre da stdin, mai dalla riga di comando, quindi i limiti di lunghezza e di escaping di PowerShell e cmd non contano. Vengono trovati sia i file `.exe` sia i wrapper npm `.cmd`/`.bat`.
+- `agy -p` non legge stdin, quindi il plugin lancia `agy --input-format stream-json --output-format stream-json`.
+- I sottomoduli git non vengono copiati: nella copia del partner le loro cartelle sono vuote, quindi non può rivedere il codice che contengono.
+- Altri agenti (Codex, Gemini CLI, ...) non sono ancora supportati.
+- `tools/watch_partner.ps1` (Windows) e `tools/watch_partner.py` (macOS, Linux) mostrano dal vivo i processi di un dibattito, per verificare che chiudendo l'app si fermi anche il partner.
 
-<details>
-<summary><b>Tool MCP</b></summary>
+## Tool MCP
 
-<br>
+I comandi qui sopra chiamano questi tool del server MCP locale del plugin, `debate`:
 
 | Tool | Parametri | Scopo |
 | --- | --- | --- |
-| `discover_partners` | – | App chiamante e partner installati. |
-| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Impostazioni di sessione, salvabili come default. |
-| `debate_plan` | `proposal, project_dir, files, context, debate_id` | Dibattito sul piano, un round per chiamata. |
-| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Code review del diff filtrato. |
+| `discover_partners` | – | L'app chiamante e i partner installati. |
+| `configure_debate` | `enabled, partner, trigger, max_rounds, allow_subagents, timeout_seconds, save_default` | Impostazioni della sessione, salvabili come default. |
+| `debate_plan` | `proposal, project_dir, files, context, debate_id` | Un round di dibattito sul piano. |
+| `debate_code` | `summary, project_dir, git_diff, files, debate_id` | Revisione del diff filtrato. |
 
-Ogni dibattito ha un `debate_id`, così il round 2 sa esattamente cosa si è detto nel round 1.
+Ogni dibattito ha un `debate_id`, così il secondo round sa cosa si è detto nel primo.
 
-</details>
+## Aggiungere un agente
 
-<details>
-<summary><b>Note sulle piattaforme</b></summary>
+Crea `src/cross_debate/runners/<agente>_runner.py` con una sottoclasse di `BaseRunner` (`name`, `binaries`, `known_dirs`, `client_markers`, `env_markers`, `command()`, più `encode()` e `parse()` se la CLI non usa testo semplice), poi aggiungila a `RUNNERS` in `runners/__init__.py`. Non serve cambiare altro. Segnalazioni e pull request con i risultati dei test sono benvenute.
 
-<br>
-
-- Windows, macOS e Linux. I prompt passano sempre via stdin, mai dalla riga di comando, quindi i limiti di lunghezza ed escaping di PowerShell/cmd non si applicano. Vengono trovati sia `.exe` sia i wrapper npm `.cmd`/`.bat`.
-- `agy -p` non legge stdin, quindi il runner usa `agy --input-format stream-json --output-format stream-json`.
-- Provato su Windows 11 e su macOS (Apple Silicon) con Claude Code e Antigravity, in entrambe le direzioni. Linux non è ancora provato. Se l'app viene chiusa a metà dibattito, il partner si ferma con lei: su Windows tramite un job object, su macOS e Linux perché il server lo ferma quando riceve l'ordine di chiudersi (SIGTERM, SIGHUP) o quando il collegamento con l'app si chiude. Verificato su Windows e macOS.
-- Altri agenti (Codex, Gemini CLI, ...) non sono ancora supportati né provati. Per aggiungerne uno vedi sotto: segnalazioni e pull request con i risultati dei test sono benvenute.
-- I sottomoduli git non vengono copiati: nella copia del partner le loro cartelle sono vuote, quindi non può rivedere il codice che contengono.
-- `tools/watch_partner.ps1` (Windows) e `tools/watch_partner.py` (macOS, Linux) mostrano dal vivo i processi di un dibattito, per verificare che chiudendo l'app si fermi anche il partner.
-
-</details>
-
-<details>
-<summary><b>Aggiungere un agente</b></summary>
-
-<br>
-
-Crea `src/cross_debate/runners/<agente>_runner.py` con una sottoclasse di `BaseRunner` (`name`, `binaries`, `known_dirs`, `client_markers`, `env_markers`, `command()`, e `encode()`/`parse()` se la CLI non usa testo semplice), poi aggiungila a `RUNNERS` in `runners/__init__.py`. Nient'altro cambia.
-
-</details>
-
-<details>
-<summary><b>Sviluppo</b></summary>
-
-<br>
+## Sviluppo
 
 ```
 uv run pytest
 ```
 
-I test usano partner simulati: nessuna CLI viene avviata e nessun credito viene speso.
-
-</details>
+I test usano partner finti: nessuna CLI viene avviata e nessun credito viene speso.
 
 ## Licenza
 
