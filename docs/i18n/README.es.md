@@ -95,6 +95,9 @@ La configuración se guarda en `~/.cross-debate/config.json` (usa `CROSS_DEBATE_
 
 - Windows, macOS y Linux. Los prompts siempre van por stdin, nunca por la línea de comandos, así que no aplican los límites de longitud ni de escape de PowerShell/cmd. Se detectan tanto `.exe` como los wrappers npm `.cmd`/`.bat`.
 - `agy -p` no lee stdin, así que el runner usa `agy --input-format stream-json --output-format stream-json`.
+- Probado en Windows 11 con Claude Code y Antigravity, en ambas direcciones. macOS y Linux aún no están probados. Allí, si la app se cierra de golpe a mitad de un debate, el partner puede seguir activo hasta su timeout: el job object de Windows que lo detiene aún no tiene equivalente allí.
+- Otros agentes (Codex, Gemini CLI, ...) aún no están soportados ni probados. Para añadir uno, ver abajo: los issues y pull requests con resultados de pruebas son bienvenidos.
+- `tools/watch_partner.ps1` (Windows) y `tools/watch_partner.py` (macOS, Linux) muestran en vivo los procesos de un debate, para comprobar que al cerrar la app también se detiene el partner.
 
 ## Añadir un agente
 
