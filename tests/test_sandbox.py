@@ -59,10 +59,14 @@ def test_subfolder_of_repo(tmp_path):
 def test_plain_folder_is_copied_without_secrets_and_heavy_dirs(tmp_path):
     root = tmp_path / "plain"
     (root / "node_modules" / "lib").mkdir(parents=True)
+    (root / "venv").mkdir()
+    (root / "build").mkdir()
+    (root / "build" / "tool.py").write_text("x\n", "utf-8")  # real source: kept, as in a git repo
     (root / "app.py").write_text("v1\n", "utf-8")
     (root / ".env").write_text("SECRET=1\n", "utf-8")
     with partner_copy(root) as (cwd, changes, to_real):
         assert (cwd / "app.py").exists() and not (cwd / ".env").exists() and not (cwd / "node_modules").exists()
+        assert (cwd / "build" / "tool.py").exists() and not (cwd / "venv").exists()
         (cwd / "app.py").write_text("v2\n", "utf-8")
         assert "+v2" in changes()
     assert (root / "app.py").read_text("utf-8") == "v1\n" and not (root / ".git").exists()

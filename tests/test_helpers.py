@@ -82,3 +82,5 @@ def test_prompt_and_verdict():
     assert parse_verdict("**VERDICT:** challenge") == "CHALLENGE"
     assert parse_verdict("no verdict here") == "UNKNOWN"
     assert has_high_objection("- [HIGH] x") and not has_high_objection("- [medium] x")
+    fixed = "VERDICT: APPROVE\nAGREEMENTS:\n- fixes my [high] objection\nOBJECTIONS:\n- [low] naming"
+    assert not has_high_objection(fixed)  # a [high] quoted among the agreements is not an open objection

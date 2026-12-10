@@ -97,6 +97,7 @@ agy plugin install ./cross-agent-debate
 - `agy -p` 无法读取 stdin,因此 runner 使用 `agy --input-format stream-json --output-format stream-json`。
 - 已在 Windows 11 上用 Claude Code 和 Antigravity 双向测试。macOS 和 Linux 尚未测试。在这两个系统上,如果在辩论中途强制关闭应用,伙伴可能会一直运行到超时:用于停止它的 Windows job object 在那里还没有对应机制。
 - 其他代理(Codex、Gemini CLI 等)尚未支持,也未测试。添加方法见下文:欢迎提交附带测试结果的 issue 和 pull request。
+- 不会复制 git 子模块:在伙伴的副本中,子模块目录是空的,因此它无法审查其中的代码。
 - `tools/watch_partner.ps1`(Windows)和 `tools/watch_partner.py`(macOS、Linux)可实时显示正在进行的辩论的进程,用于确认关闭应用时伙伴也会停止。
 
 ## 添加代理

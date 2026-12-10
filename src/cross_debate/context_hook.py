@@ -21,6 +21,8 @@ MAX_CHARS = 6_000  # the newest few rounds; older ones stay in the file
 def automatic_gates() -> str:
     """The saved default only (same file as state.config_path): /debate on|off for one session reaches the agent
     through the tool result."""
+    if os.environ.get("CROSS_DEBATE_ACTIVE") == "1":  # the partner of a debate: it reviews, it must not start one
+        return ""
     home = Path(os.environ.get("CROSS_DEBATE_HOME") or Path.home() / ".cross-debate")
     try:
         saved = json.loads((home / "config.json").read_text("utf-8"))

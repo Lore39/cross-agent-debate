@@ -59,4 +59,5 @@ def parse_verdict(text: str) -> str:
 
 
 def has_high_objection(text: str) -> bool:
-    return re.search(r"\[\s*high\s*\]", text, re.IGNORECASE) is not None
+    objections = re.split(r"OBJECTIONS", text, maxsplit=1, flags=re.IGNORECASE)[-1]  # not a [high] quoted in AGREEMENTS
+    return re.search(r"\[\s*high\s*\]", objections, re.IGNORECASE) is not None

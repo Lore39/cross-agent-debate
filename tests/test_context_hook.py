@@ -67,3 +67,14 @@ def test_automatic_mode_gates_follow_the_saved_trigger(tmp_path, monkeypatch, ca
     assert "AUTOMATIC DEBATE MODE IS ON" in out and "debate_code" in out and "debate_plan" not in out
     state.config_path().write_text('{"enabled": false}', "utf-8")
     assert run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)}) == ""
+
+
+def test_partner_session_gets_the_memory_but_not_the_gates(tmp_path, monkeypatch, capsys):
+    """The partner is itself a Claude or Antigravity session with this hook: it reviews, it must not start debates."""
+    monkeypatch.setenv("CROSS_DEBATE_HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / "config.json").write_text('{"enabled": true}', "utf-8")
+    write_log(tmp_path, "## decision W\n")
+    monkeypatch.setenv("CROSS_DEBATE_ACTIVE", "1")
+    out = run_hook(monkeypatch, capsys, {"cwd": str(tmp_path)})
+    assert "decision W" in out and "AUTOMATIC" not in out

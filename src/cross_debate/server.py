@@ -15,8 +15,8 @@ from .runners import RUNNERS
 from .runners.base import kill_children_on_exit
 
 
-def build_instructions(settings: dict | None = None) -> str:
-    s = settings or state.settings()
+def build_instructions() -> str:
+    s = state.settings()
     auto = f"ON (trigger: {s['trigger']})" if s["enabled"] else "OFF"
     return (
         "Cross-agent debate: another local AI agent reviews your work through debate_plan and debate_code, "

@@ -17,7 +17,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from .diff_filter import NOISY, SECRET
+from .diff_filter import SECRET
 from .state import LOG_FILE
 
 # commit-tree / commit need an identity even when the user never configured one
@@ -26,8 +26,9 @@ IDENTITY = {"GIT_AUTHOR_NAME": "cross-debate", "GIT_AUTHOR_EMAIL": "cross-debate
 # Kept out of the copy and the patch. Dependency folders: thousands of files git would hash every round, never
 # part of a review (not dist/build: those names can hold real source). Secrets: same list as diff_filter.SECRET,
 # for files that exist but are not git-ignored.
+DEPS = ("node_modules", ".venv", "venv", "__pycache__")
 EXCLUDE = [f":(exclude,glob,icase){p}" for p in (
-    "**/node_modules/**", "**/.venv/**", "**/venv/**", "**/__pycache__/**",
+    *(f"**/{d}/**" for d in DEPS),
     "**/.env", "**/.env.*", "**/id_rsa*", "**/id_ed25519*", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx",
     "**/.aws/credentials")]
 STALE_SECONDS = 86_400  # a copy older than this belongs to a server that was killed mid-debate
@@ -90,7 +91,7 @@ def _sweep_stale(tmp_root: Path) -> None:
 
 
 def _skip(_folder: str, names: list[str]) -> list[str]:
-    return [n for n in names if n == ".git" or SECRET.search(n) or NOISY.search(n + "/")]
+    return [n for n in names if n == ".git" or n.lower() in DEPS or SECRET.search(n)]  # same as EXCLUDE
 
 
 def relink(text: str, copy: Path, real: Path) -> str:
