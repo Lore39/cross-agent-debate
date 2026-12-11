@@ -18,6 +18,40 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-project python \"${CLAUDE_PLUGIN_ROOT}/src/cross_debate/gate_hook.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-project python \"${CLAUDE_PLUGIN_ROOT}/src/cross_debate/gate_hook.py\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-project python \"${CLAUDE_PLUGIN_ROOT}/src/cross_debate/gate_hook.py\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   },
   "mcpServers": {

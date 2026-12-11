@@ -7,5 +7,33 @@
         "timeout": 30
       }
     ]
+  },
+  "cross-debate-gates": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "uv run --quiet --no-project python src/cross_debate/gate_hook.py",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-project python src/cross_debate/gate_hook.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "uv run --quiet --no-project python src/cross_debate/gate_hook.py",
+        "timeout": 15
+      }
+    ]
   }
 }

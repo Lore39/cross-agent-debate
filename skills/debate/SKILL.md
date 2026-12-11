@@ -31,9 +31,9 @@ Settings last for this session. Add `save_default=true` only during `setup` or w
 
 ## Two-gate lifecycle (automatic mode on)
 
-At session start the server instructions, and the session-start note of this plugin, tell you whether automatic mode is on; `/debate on|off` changes it during the session. Gates apply to tasks that change code, not to questions.
+At session start the server instructions, and the session-start note of this plugin, tell you whether automatic mode is on; `/debate on|off` changes it during the session. Gates apply to tasks that change code, not to questions. When automatic mode is on, plugin hooks enforce both gates: project file edits are blocked until `debate_plan` finishes (for `on_plan` / `both`), and finishing a turn after edits requires `debate_code` (for `on_code` / `both`).
 
-1. **Gate 1 - plan** (trigger `on_plan` or `both`): once you have a plan and before writing any code, call `debate_plan(proposal=<plan>, context=<user request and constraints>, files=<relevant existing files>, project_dir=...)`.
+1. **Gate 1 - plan** (trigger `on_plan` or `both`): once you have a plan and before writing any code, call `debate_plan(proposal=<plan>, context=<user request and constraints>, files=<relevant existing files>, project_dir=...)`. Complete all rounds (`done: true`) before editing project files.
 2. **Execution**: implement the agreed plan. No debate calls while writing individual files. If `allow_subagents` is true you may delegate repetitive execution to your own sub-agents; if false, do it yourself.
 3. **Gate 2 - code** (trigger `on_code` or `both`): when the task is done, run `git diff HEAD` (plus `git status --porcelain` to find new untracked files, which you list in `files`). If the repo has no commit yet, or is not a git repo, leave `git_diff` empty and list every file you created or changed in `files`. Then call `debate_code(summary=<agreed plan + what changed>, git_diff=..., files=..., project_dir=...)` once.
 4. Show the verdict card.
