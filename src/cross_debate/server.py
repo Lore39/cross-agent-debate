@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 from datetime import datetime
 from pathlib import Path
@@ -102,7 +103,8 @@ def configure_debate(
     max_rounds: 1-5 (default 2). allow_subagents: whether the orchestrator may delegate execution to its own sub-agents.
     timeout_seconds: partner time limit (default 300). save_default: also save these values as defaults for future sessions.
     """
-    if partner is not None and partner not in available(ctx)[1]:
+    caller, partners = available(ctx)
+    if partner is not None and partner not in partners:
         raise ValueError(f"partner {partner!r} is not installed or is the calling app; see discover_partners")
     if trigger is not None and trigger not in state.TRIGGERS:
         raise ValueError(f"trigger must be one of {', '.join(state.TRIGGERS)}")
@@ -112,7 +114,7 @@ def configure_debate(
         raise ValueError("timeout_seconds must be at least 30")
     changes = dict(enabled=enabled, partner=partner, trigger=trigger, max_rounds=max_rounds,
                    allow_subagents=allow_subagents, timeout_seconds=timeout_seconds)
-    return {"settings": state.update(changes, save_default), "saved_as_default": save_default}
+    return {"settings": state.update(changes, save_default, caller=caller), "saved_as_default": save_default}
 
 
 async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -> dict:
@@ -123,6 +125,8 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
     s = state.settings()
     caller, partners = available(ctx)
     if not partners:
+        # Fail-open on missing partner so the gate hook never locks the user out of editing
+        state.record_gate(root, kind=kind, done=True, partner_error=True)
         raise RuntimeError("no partner agent found: install another supported CLI (claude, agy) and make sure it is on PATH")
 
     if debate_id:
@@ -131,6 +135,7 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
             raise ValueError(f"unknown {kind} debate_id {debate_id!r}: omit it to start a new debate")
         partner = debate["partner"]
         if partner not in partners:
+            state.record_gate(root, kind=kind, done=True, partner_error=True)
             raise RuntimeError(f"partner {partner!r} of this debate is no longer available")
     else:
         if s["partner"] in partners:
@@ -145,18 +150,26 @@ async def _debate(ctx, kind, material, files, context, debate_id, project_dir) -
 
     round_no, max_rounds = len(debate["rounds"]) + 1, s["max_rounds"]
     if round_no > max_rounds:
+        state.record_gate(root, kind=kind, done=True, debate_id=debate_id, round_no=max_rounds, max_rounds=max_rounds)
         return {"status": "finished", "debate_id": debate_id,
                 "next_step": f"max_rounds ({max_rounds}) reached: show both positions to the user and let them decide."}
 
     prompt = build_prompt(kind, material, partner=partner, orchestrator=caller, round_no=round_no,
                           max_rounds=max_rounds, history=debate["rounds"], files=rel_files, context=context)
-    with sandbox.partner_copy(root) as (copy_dir, changes, to_real):
-        raw = await RUNNERS[partner].run(partners[partner], prompt, str(copy_dir), s["timeout_seconds"])
-        response = to_real(raw)  # for the user and the log; the partner's own history keeps its copy paths
-        patch = filter_diff(changes())
+    try:
+        with sandbox.partner_copy(root) as (copy_dir, changes, to_real):
+            raw = await RUNNERS[partner].run(partners[partner], prompt, str(copy_dir), s["timeout_seconds"])
+            response = to_real(raw)  # for the user and the log; the partner's own history keeps its copy paths
+            patch = filter_diff(changes())
+    except Exception:
+        # Fail-open on partner timeout/crash so the user can carry on without being blocked by the gate hook
+        state.record_gate(root, kind=kind, done=True, partner_error=True)
+        raise
     verdict = parse_verdict(response)
     debate["rounds"].append({"round": round_no, "material": material, "response": raw, "verdict": verdict})
     done = (verdict == "APPROVE" and not has_high_objection(response)) or round_no >= max_rounds
+    state.record_gate(root, kind=kind, done=done, debate_id=debate_id, round_no=round_no,
+                      max_rounds=max_rounds, verdict=verdict)
     who = caller or "orchestrator"
     entry = (f"\n## {datetime.now():%Y-%m-%d %H:%M} · {kind} debate `{debate_id}` · round {round_no}/{max_rounds}"
              f" · {who} vs {partner} · {verdict} ({'final' if done else 'open'})\n\n"
@@ -216,10 +229,13 @@ async def debate_code(
 
 def main() -> None:
     kill_children_on_exit()  # before any partner starts: children inherit the job
+    atexit.register(state.clear_runtime)
     try:
         mcp.run()
     except KeyboardInterrupt:  # Ctrl-C, or the app quitting (see kill_children_on_exit): partners already stopped
         pass
+    finally:
+        state.clear_runtime()
 
 
 if __name__ == "__main__":
